@@ -30,7 +30,15 @@ import CreateJob from './components/jobs/CreateJob';
 import JobDetails from './components/jobs/JobDetails';
 
 // Contract Components
+import ContractList from './components/contracts/ContractList';
+import CreateContract from './components/contracts/CreateContract';
 import ContractDetails from './components/contracts/ContractDetails';
+import CompleteContract from './components/contracts/CompleteContract';
+import FundEscrow from './components/contracts/FundEscrow';
+
+// NEW COMPONENTS - ADD THESE IMPORTS
+import CreateProposal from './components/proposals/CreateProposal';
+import EscrowPayment from './components/payments/EscrowPayment';
 
 const theme = createTheme({
   palette: {
@@ -146,6 +154,42 @@ function App() {
                   <Route path="/jobs/:id" element={
                     <ProtectedRoute>
                       <JobDetails />
+                    </ProtectedRoute>
+                  } />
+
+                   <Route path="/contracts/:id/fund" element={
+                      <ProtectedRoute>
+                        <FundEscrow />
+                      </ProtectedRoute>
+                    } />
+                  <Route path="/contracts/:id/complete" element={
+                    <ProtectedRoute>
+                      <CompleteContract />
+                    </ProtectedRoute>
+                  } />
+
+                  <Route path="/contracts" element={
+                    <ProtectedRoute>
+                      <ContractList />
+                    </ProtectedRoute>
+                  } />
+                  
+                  {/* NEW ROUTES - ADD THESE */}
+                  <Route path="/jobs/:jobId/propose" element={
+                    <ProtectedRoute allowedRoles={['FREELANCER']}>
+                      <CreateProposal />
+                    </ProtectedRoute>
+                  } />
+                  
+                  <Route path="/proposals/:proposalId/create-contract" element={
+                    <ProtectedRoute allowedRoles={['CLIENT']}>
+                      <CreateContract />
+                    </ProtectedRoute>
+                  } />
+                  
+                  <Route path="/contracts/:contractId/fund-escrow" element={
+                    <ProtectedRoute allowedRoles={['CLIENT']}>
+                      <EscrowPayment />
                     </ProtectedRoute>
                   } />
                   

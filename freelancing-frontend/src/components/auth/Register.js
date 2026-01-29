@@ -32,7 +32,8 @@ import {
   Business,
   Code,
   ArrowBack,
-  ArrowForward
+  ArrowForward,
+  CheckCircle,
 } from '@mui/icons-material';
 import { motion } from 'framer-motion';
 
@@ -42,7 +43,7 @@ const Register = () => {
     email: '',
     password: '',
     confirmPassword: '',
-    role: 'USER',
+    role: 'FREELANCER',
   });
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -63,7 +64,7 @@ const Register = () => {
       navigate('/');
     },
     onError: (error) => {
-      setError(error.response?.data?.message || 'Registration failed');
+      setError(error.response?.data?.message || 'Registration failed. Please try again.');
     },
   });
 
@@ -72,12 +73,32 @@ const Register = () => {
       ...formData,
       [e.target.name]: e.target.value,
     });
+    setError('');
   };
 
   const handleNext = () => {
+    setError('');
     if (activeStep === 0) {
       if (!formData.name || !formData.email) {
         setError('Please fill in all fields');
+        return;
+      }
+      if (!/\S+@\S+\.\S+/.test(formData.email)) {
+        setError('Please enter a valid email address');
+        return;
+      }
+    }
+    if (activeStep === 1) {
+      if (!formData.password || !formData.confirmPassword) {
+        setError('Please fill in both password fields');
+        return;
+      }
+      if (formData.password !== formData.confirmPassword) {
+        setError('Passwords do not match');
+        return;
+      }
+      if (formData.password.length < 6) {
+        setError('Password must be at least 6 characters');
         return;
       }
     }
@@ -86,31 +107,22 @@ const Register = () => {
 
   const handleBack = () => {
     setActiveStep((prevStep) => prevStep - 1);
+    setError('');
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
     setError('');
 
-    if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match');
-      return;
-    }
-
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters');
-      return;
-    }
-
     const { confirmPassword, ...submitData } = formData;
     registerMutation.mutate(submitData);
   };
 
-  const steps = ['Personal Info', 'Account Security', 'Choose Role'];
+  const steps = ['Personal Info', 'Account Security', 'Choose Your Role'];
 
   const containerStyle = {
     minHeight: '100vh',
-    background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+    background: 'linear-gradient(135deg, #ec4899 0%, #f43f5e 100%)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -133,13 +145,19 @@ const Register = () => {
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <Person color="action" />
+                      <Person sx={{ color: '#ec4899' }} />
                     </InputAdornment>
                   ),
                 }}
                 sx={{
                   '& .MuiOutlinedInput-root': {
                     borderRadius: '12px',
+                    '&:hover fieldset': {
+                      borderColor: '#ec4899',
+                    },
+                    '&.Mui-focused fieldset': {
+                      borderColor: '#ec4899',
+                    },
                   },
                 }}
               />
@@ -156,13 +174,19 @@ const Register = () => {
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <Email color="action" />
+                      <Email sx={{ color: '#ec4899' }} />
                     </InputAdornment>
                   ),
                 }}
                 sx={{
                   '& .MuiOutlinedInput-root': {
                     borderRadius: '12px',
+                    '&:hover fieldset': {
+                      borderColor: '#ec4899',
+                    },
+                    '&.Mui-focused fieldset': {
+                      borderColor: '#ec4899',
+                    },
                   },
                 }}
               />
@@ -184,7 +208,7 @@ const Register = () => {
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <Lock color="action" />
+                      <Lock sx={{ color: '#ec4899' }} />
                     </InputAdornment>
                   ),
                   endAdornment: (
@@ -201,6 +225,12 @@ const Register = () => {
                 sx={{
                   '& .MuiOutlinedInput-root': {
                     borderRadius: '12px',
+                    '&:hover fieldset': {
+                      borderColor: '#ec4899',
+                    },
+                    '&.Mui-focused fieldset': {
+                      borderColor: '#ec4899',
+                    },
                   },
                 }}
               />
@@ -217,7 +247,7 @@ const Register = () => {
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <Lock color="action" />
+                      <Lock sx={{ color: '#ec4899' }} />
                     </InputAdornment>
                   ),
                   endAdornment: (
@@ -234,12 +264,25 @@ const Register = () => {
                 sx={{
                   '& .MuiOutlinedInput-root': {
                     borderRadius: '12px',
+                    '&:hover fieldset': {
+                      borderColor: '#ec4899',
+                    },
+                    '&.Mui-focused fieldset': {
+                      borderColor: '#ec4899',
+                    },
                   },
                 }}
               />
             </Grid>
             <Grid item xs={12}>
-              <Alert severity="info" sx={{ borderRadius: '10px' }}>
+              <Alert 
+                severity="info" 
+                sx={{ 
+                  borderRadius: '12px',
+                  bgcolor: '#f0f9ff',
+                  color: '#0369a1',
+                }}
+              >
                 Password must be at least 6 characters long
               </Alert>
             </Grid>
@@ -249,62 +292,76 @@ const Register = () => {
         return (
           <Grid container spacing={3}>
             <Grid item xs={12}>
-              <FormControl fullWidth>
-                <InputLabel>Select Your Role</InputLabel>
-                <Select
-                  name="role"
-                  value={formData.role}
-                  label="Select Your Role"
-                  onChange={handleChange}
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2, textAlign: 'center' }}>
+                Choose how you want to use FreelanceHub
+              </Typography>
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
+                <Paper
+                  onClick={() => handleChange({ target: { name: 'role', value: 'CLIENT' } })}
                   sx={{
-                    borderRadius: '12px',
+                    p: 3,
+                    cursor: 'pointer',
+                    borderRadius: '16px',
+                    border: formData.role === 'CLIENT' ? '3px solid #10b981' : '2px solid #e5e7eb',
+                    bgcolor: formData.role === 'CLIENT' ? '#f0fdf4' : 'white',
+                    transition: 'all 0.3s',
+                    '&:hover': {
+                      boxShadow: '0 8px 24px rgba(0,0,0,0.1)',
+                    },
                   }}
                 >
-                  <MenuItem value="USER">
-                    <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                      <Person sx={{ mr: 2, color: '#666' }} />
-                      <Box>
-                        <Typography variant="body1">I'll decide later</Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          Choose your role in profile settings
-                        </Typography>
-                      </Box>
-                    </Box>
-                  </MenuItem>
-                  <MenuItem value="CLIENT">
-                    <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                      <Business sx={{ mr: 2, color: '#2ed573' }} />
-                      <Box>
-                        <Typography variant="body1">Hire Freelancers</Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          Post jobs and find talent
-                        </Typography>
-                      </Box>
-                    </Box>
-                  </MenuItem>
-                  <MenuItem value="FREELANCER">
-                    <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                      <Code sx={{ mr: 2, color: '#1e90ff' }} />
-                      <Box>
-                        <Typography variant="body1">Find Work</Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          Browse jobs and get hired
-                        </Typography>
-                      </Box>
-                    </Box>
-                  </MenuItem>
-                </Select>
-              </FormControl>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
+                    <Business sx={{ fontSize: 40, color: '#10b981' }} />
+                    {formData.role === 'CLIENT' && (
+                      <CheckCircle sx={{ color: '#10b981' }} />
+                    )}
+                  </Box>
+                  <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
+                    I'm a Client
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Post jobs and hire talented freelancers for your projects
+                  </Typography>
+                </Paper>
+              </motion.div>
             </Grid>
-            <Grid item xs={12}>
-              <Alert severity="info" sx={{ borderRadius: '10px' }}>
-                You can change your role anytime in profile settings
-              </Alert>
+            <Grid item xs={12} sm={6}>
+              <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
+                <Paper
+                  onClick={() => handleChange({ target: { name: 'role', value: 'FREELANCER' } })}
+                  sx={{
+                    p: 3,
+                    cursor: 'pointer',
+                    borderRadius: '16px',
+                    border: formData.role === 'FREELANCER' ? '3px solid #6366f1' : '2px solid #e5e7eb',
+                    bgcolor: formData.role === 'FREELANCER' ? '#f0f4ff' : 'white',
+                    transition: 'all 0.3s',
+                    '&:hover': {
+                      boxShadow: '0 8px 24px rgba(0,0,0,0.1)',
+                    },
+                  }}
+                >
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
+                    <Code sx={{ fontSize: 40, color: '#6366f1' }} />
+                    {formData.role === 'FREELANCER' && (
+                      <CheckCircle sx={{ color: '#6366f1' }} />
+                    )}
+                  </Box>
+                  <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
+                    I'm a Freelancer
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Find work and showcase your skills to clients worldwide
+                  </Typography>
+                </Paper>
+              </motion.div>
             </Grid>
           </Grid>
         );
       default:
-        return 'Unknown step';
+        return null;
     }
   };
 
@@ -314,37 +371,73 @@ const Register = () => {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
+        style={{ width: '100%' }}
       >
         <Container maxWidth="md">
           <Paper 
             elevation={24}
             sx={{ 
               p: { xs: 3, sm: 5 },
-              borderRadius: '20px',
-              background: 'rgba(255, 255, 255, 0.95)',
-              backdropFilter: 'blur(10px)',
+              borderRadius: '24px',
+              background: 'rgba(255, 255, 255, 0.98)',
+              backdropFilter: 'blur(20px)',
               boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
             }}
           >
+            {/* Logo Section */}
             <Box sx={{ textAlign: 'center', mb: 4 }}>
+              <motion.div
+                whileHover={{ scale: 1.05 }}
+                transition={{ type: 'spring', stiffness: 300 }}
+              >
+                <Box
+                  sx={{
+                    width: 80,
+                    height: 80,
+                    margin: '0 auto',
+                    background: 'linear-gradient(135deg, #ec4899, #f43f5e)',
+                    borderRadius: '20px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: '0 8px 24px rgba(236, 72, 153, 0.4)',
+                    mb: 2,
+                  }}
+                >
+                  <Typography variant="h3" sx={{ color: 'white', fontWeight: 900 }}>
+                    FH
+                  </Typography>
+                </Box>
+              </motion.div>
               <Typography 
-                variant="h3" 
+                variant="h4" 
                 sx={{ 
                   fontWeight: 800,
-                  background: 'linear-gradient(45deg, #f093fb, #f5576c)',
+                  background: 'linear-gradient(45deg, #ec4899, #f43f5e)',
                   WebkitBackgroundClip: 'text',
                   WebkitTextFillColor: 'transparent',
-                  mb: 1
+                  mb: 0.5
                 }}
               >
-                Join Our Platform
+                Join FreelanceHub
               </Typography>
-              <Typography variant="body1" color="text.secondary">
+              <Typography variant="body1" color="text.secondary" sx={{ fontWeight: 500 }}>
                 Create your account and start your journey
               </Typography>
             </Box>
             
-            <Stepper activeStep={activeStep} sx={{ mb: 5 }}>
+            <Stepper 
+              activeStep={activeStep} 
+              sx={{ 
+                mb: 5,
+                '& .MuiStepIcon-root.Mui-active': {
+                  color: '#ec4899',
+                },
+                '& .MuiStepIcon-root.Mui-completed': {
+                  color: '#10b981',
+                },
+              }}
+            >
               {steps.map((label) => (
                 <Step key={label}>
                   <StepLabel>{label}</StepLabel>
@@ -358,8 +451,9 @@ const Register = () => {
                   severity="error" 
                   sx={{ 
                     mb: 3,
-                    borderRadius: '10px',
+                    borderRadius: '12px',
                   }}
+                  onClose={() => setError('')}
                 >
                   {error}
                 </Alert>
@@ -367,11 +461,11 @@ const Register = () => {
             )}
             
             <form onSubmit={handleSubmit}>
-              <Box sx={{ mb: 4 }}>
+              <Box sx={{ mb: 4, minHeight: '280px' }}>
                 {getStepContent(activeStep)}
               </Box>
               
-              <Grid container spacing={2} justifyContent="space-between">
+              <Grid container spacing={2} justifyContent="space-between" alignItems="center">
                 <Grid item>
                   {activeStep > 0 && (
                     <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
@@ -382,6 +476,14 @@ const Register = () => {
                         sx={{
                           borderRadius: '12px',
                           px: 4,
+                          py: 1.25,
+                          borderWidth: 2,
+                          fontWeight: 700,
+                          borderColor: '#e5e7eb',
+                          '&:hover': {
+                            borderColor: '#ec4899',
+                            borderWidth: 2,
+                          },
                         }}
                       >
                         Back
@@ -399,9 +501,11 @@ const Register = () => {
                         sx={{
                           borderRadius: '12px',
                           px: 4,
-                          background: 'linear-gradient(45deg, #f093fb, #f5576c)',
+                          py: 1.25,
+                          fontWeight: 700,
+                          background: 'linear-gradient(45deg, #ec4899, #f43f5e)',
                           '&:hover': {
-                            background: 'linear-gradient(45deg, #e483eb, #e4475c)',
+                            background: 'linear-gradient(45deg, #db2777, #e11d48)',
                           },
                         }}
                       >
@@ -415,16 +519,16 @@ const Register = () => {
                         variant="contained"
                         disabled={registerMutation.isPending}
                         sx={{
-                          py: 1.5,
+                          py: 1.75,
                           px: 6,
                           borderRadius: '12px',
-                          background: 'linear-gradient(45deg, #f093fb, #f5576c)',
+                          background: 'linear-gradient(45deg, #ec4899, #f43f5e)',
                           fontSize: '1rem',
-                          fontWeight: 600,
-                          boxShadow: '0 4px 20px rgba(240, 147, 251, 0.4)',
+                          fontWeight: 700,
+                          boxShadow: '0 4px 20px rgba(236, 72, 153, 0.4)',
                           '&:hover': {
-                            background: 'linear-gradient(45deg, #e483eb, #e4475c)',
-                            boxShadow: '0 6px 25px rgba(240, 147, 251, 0.6)',
+                            background: 'linear-gradient(45deg, #db2777, #e11d48)',
+                            boxShadow: '0 8px 30px rgba(236, 72, 153, 0.5)',
                           },
                         }}
                       >
@@ -440,8 +544,8 @@ const Register = () => {
               </Grid>
             </form>
             
-            <Box sx={{ textAlign: 'center', mt: 6, pt: 4, borderTop: '1px solid #e0e0e0' }}>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            <Box sx={{ textAlign: 'center', mt: 6, pt: 4, borderTop: '1px solid #e5e7eb' }}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2, fontWeight: 500 }}>
                 Already have an account?
               </Typography>
               <motion.div whileHover={{ scale: 1.05 }}>
@@ -452,12 +556,15 @@ const Register = () => {
                   sx={{
                     borderRadius: '12px',
                     px: 4,
-                    borderColor: '#f093fb',
-                    color: '#f093fb',
-                    fontWeight: 600,
+                    py: 1.25,
+                    borderColor: '#ec4899',
+                    color: '#ec4899',
+                    fontWeight: 700,
+                    borderWidth: 2,
                     '&:hover': {
-                      borderColor: '#f5576c',
-                      backgroundColor: 'rgba(240, 147, 251, 0.04)',
+                      borderColor: '#db2777',
+                      backgroundColor: 'rgba(236, 72, 153, 0.08)',
+                      borderWidth: 2,
                     },
                   }}
                 >
@@ -468,7 +575,7 @@ const Register = () => {
             
             <Box sx={{ mt: 4 }}>
               <Typography variant="caption" color="text.secondary" align="center" display="block">
-                By registering, you agree to our Terms of Service and Privacy Policy
+                By registering, you agree to our <Link to="/terms" style={{ color: '#ec4899', textDecoration: 'none', fontWeight: 600 }}>Terms</Link> and <Link to="/privacy" style={{ color: '#ec4899', textDecoration: 'none', fontWeight: 600 }}>Privacy Policy</Link>
               </Typography>
             </Box>
           </Paper>

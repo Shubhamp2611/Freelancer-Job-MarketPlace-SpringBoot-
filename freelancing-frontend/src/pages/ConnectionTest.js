@@ -45,7 +45,7 @@ const ConnectionTest = () => {
 
     // Test 1: Backend Server
     try {
-      const response = await fetch('http://localhost:8080/api/health');
+      const response = await fetch('http://localhost:10000/api/health');
       const data = await response.json();
       updateTest(0, 'success', 'Backend is running', 
         `Status: ${response.status}\nResponse: ${JSON.stringify(data, null, 2)}`);
@@ -56,7 +56,7 @@ const ConnectionTest = () => {
 
     // Test 2: Authentication API
     try {
-      const response = await fetch('http://localhost:8080/api/auth/login', {
+      const response = await fetch('http://localhost:10000/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -81,7 +81,7 @@ const ConnectionTest = () => {
 
     // Test 3: Jobs API
     try {
-      const response = await fetch('http://localhost:8080/api/jobs/open');
+      const response = await fetch('http://localhost:10000/api/jobs/open');
       const data = await response.json();
       
       if (response.ok) {
@@ -99,7 +99,7 @@ const ConnectionTest = () => {
     // Test 4: Profile API (needs authentication)
     try {
       // First login to get token
-      const loginResponse = await fetch('http://localhost:8080/api/auth/login', {
+      const loginResponse = await fetch('http://localhost:10000/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -123,7 +123,7 @@ const ConnectionTest = () => {
       }
 
       // Now test profile endpoint with token
-      const profileResponse = await fetch('http://localhost:8080/api/profile/me', {
+      const profileResponse = await fetch('http://localhost:10000/api/profile/me', {
         headers: {
           'Authorization': `Bearer ${loginData.accessToken}`,
           'Content-Type': 'application/json'
@@ -295,8 +295,8 @@ const ConnectionTest = () => {
             You can manually test these endpoints in your browser:
           </Typography>
           <ul style={{ paddingLeft: '20px' }}>
-            <li><a href="http://localhost:8080/api/health" target="_blank" rel="noopener noreferrer">http://localhost:8080/api/health</a></li>
-            <li><a href="http://localhost:8080/api/jobs/open" target="_blank" rel="noopener noreferrer">http://localhost:8080/api/jobs/open</a></li>
+            <li><a href="http://localhost:10000/api/health" target="_blank" rel="noopener noreferrer">http://localhost:10000/api/health</a></li>
+            <li><a href="http://localhost:10000/api/jobs/open" target="_blank" rel="noopener noreferrer">http://localhost:10000/api/jobs/open</a></li>
           </ul>
         </Box>
       </Paper>

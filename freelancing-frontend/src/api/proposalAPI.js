@@ -1,6 +1,14 @@
 import axiosInstance from './axiosConfig';
 
 export const proposalAPI = {
+  // Get all proposals (admin or for testing)
+  getAllProposals: () => 
+    axiosInstance.get('/proposals'),
+  
+  // Get proposals by status
+  getProposalsByStatus: (status) => 
+    axiosInstance.get(`/proposals/status/${status}`),
+  
   // Submit proposal
   submitProposal: (data) => 
     axiosInstance.post('/proposals', data),
@@ -14,19 +22,8 @@ export const proposalAPI = {
     axiosInstance.get(`/proposals/job/${jobId}`),
   
   // Get my proposals
-  getMyProposals: async () => {
-    try {
-      const response = await axiosInstance.get('/proposals/my-proposals');
-      return response;
-    } catch (error) {
-      // If endpoint doesn't exist, return empty array
-      if (error.response?.status === 403 || error.response?.status === 404) {
-        console.log('Proposals endpoint not available yet');
-        return { data: [] };
-      }
-      throw error;
-    }
-  },
+  getMyProposals: () => 
+    axiosInstance.get('/proposals/my-proposals'),
   
   // Accept proposal
   acceptProposal: (proposalId, message) => 

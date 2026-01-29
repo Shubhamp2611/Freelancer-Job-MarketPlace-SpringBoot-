@@ -18,7 +18,8 @@ import {
   Email,
   CheckCircle,
   ArrowBack,
-  Security
+  Security,
+  Send,
 } from '@mui/icons-material';
 import { motion } from 'framer-motion';
 
@@ -34,7 +35,7 @@ const ForgotPassword = () => {
       setError('');
     },
     onError: (error) => {
-      setError(error.response?.data?.message || 'Failed to send reset email');
+      setError(error.response?.data?.message || 'Failed to send reset email. Please try again.');
       setSuccess(false);
     },
   });
@@ -49,12 +50,17 @@ const ForgotPassword = () => {
       return;
     }
     
+    if (!/\S+@\S+\.\S+/.test(email)) {
+      setError('Please enter a valid email address');
+      return;
+    }
+    
     forgotPasswordMutation.mutate(email);
   };
 
   const containerStyle = {
     minHeight: '100vh',
-    background: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+    background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -67,42 +73,66 @@ const ForgotPassword = () => {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
+        style={{ width: '100%', maxWidth: '500px' }}
       >
         <Container maxWidth="sm">
           <Paper 
             elevation={24}
             sx={{ 
               p: { xs: 3, sm: 5 },
-              borderRadius: '20px',
-              background: 'rgba(255, 255, 255, 0.95)',
-              backdropFilter: 'blur(10px)',
+              borderRadius: '24px',
+              background: 'rgba(255, 255, 255, 0.98)',
+              backdropFilter: 'blur(20px)',
               boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
             }}
           >
+            {/* Logo Section */}
             <Box sx={{ textAlign: 'center', mb: 4 }}>
-              <Security 
-                sx={{ 
-                  fontSize: 64, 
-                  mb: 2,
-                  background: 'linear-gradient(45deg, #4facfe, #00f2fe)',
-                  WebkitBackgroundClip: 'text',
-                  WebkitTextFillColor: 'transparent',
+              <motion.div
+                animate={{ 
+                  rotate: success ? 360 : 0,
+                  scale: success ? [1, 1.2, 1] : 1,
                 }}
-              />
+                transition={{ duration: 0.6 }}
+              >
+                <Box
+                  sx={{
+                    width: 80,
+                    height: 80,
+                    margin: '0 auto',
+                    background: 'linear-gradient(135deg, #10b981, #059669)',
+                    borderRadius: '20px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: '0 8px 24px rgba(16, 185, 129, 0.4)',
+                    mb: 2,
+                  }}
+                >
+                  {success ? (
+                    <CheckCircle sx={{ fontSize: 48, color: 'white' }} />
+                  ) : (
+                    <Security sx={{ fontSize: 48, color: 'white' }} />
+                  )}
+                </Box>
+              </motion.div>
               <Typography 
-                variant="h3" 
+                variant="h4" 
                 sx={{ 
                   fontWeight: 800,
-                  background: 'linear-gradient(45deg, #4facfe, #00f2fe)',
+                  background: 'linear-gradient(45deg, #10b981, #059669)',
                   WebkitBackgroundClip: 'text',
                   WebkitTextFillColor: 'transparent',
-                  mb: 1
+                  mb: 0.5
                 }}
               >
-                Reset Password
+                {success ? 'Check Your Email' : 'Reset Password'}
               </Typography>
-              <Typography variant="body1" color="text.secondary">
-                We'll send you a link to reset your password
+              <Typography variant="body1" color="text.secondary" sx={{ fontWeight: 500 }}>
+                {success 
+                  ? "We've sent you reset instructions" 
+                  : "Enter your email to receive reset instructions"
+                }
               </Typography>
             </Box>
             
@@ -118,19 +148,20 @@ const ForgotPassword = () => {
                     severity="success" 
                     sx={{ 
                       mb: 3,
-                      borderRadius: '10px',
+                      borderRadius: '12px',
+                      bgcolor: '#f0fdf4',
+                      color: '#166534',
                       '& .MuiAlert-icon': { 
                         fontSize: '2rem',
-                        alignItems: 'center'
+                        color: '#10b981',
                       }
                     }}
                   >
-                    <Typography variant="h6" gutterBottom>
+                    <Typography variant="body1" sx={{ fontWeight: 600, mb: 1 }}>
                       Email Sent Successfully!
                     </Typography>
                     <Typography variant="body2">
-                      We've sent password reset instructions to your email address.
-                      Please check your inbox and follow the link.
+                      We've sent password reset instructions to <strong>{email}</strong>. Please check your inbox and follow the link.
                     </Typography>
                   </Alert>
                 </motion.div>
@@ -143,8 +174,9 @@ const ForgotPassword = () => {
                   severity="error" 
                   sx={{ 
                     mb: 3,
-                    borderRadius: '10px',
+                    borderRadius: '12px',
                   }}
+                  onClose={() => setError('')}
                 >
                   {error}
                 </Alert>
@@ -153,8 +185,8 @@ const ForgotPassword = () => {
             
             {!success ? (
               <form onSubmit={handleSubmit}>
-                <Typography variant="body1" paragraph color="text.secondary">
-                  Enter the email address associated with your account and we'll send you a link to reset your password.
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 3, lineHeight: 1.6 }}>
+                  Enter the email address associated with your FreelanceHub account and we'll send you a secure link to reset your password.
                 </Typography>
                 
                 <TextField
@@ -169,7 +201,7 @@ const ForgotPassword = () => {
                   InputProps={{
                     startAdornment: (
                       <InputAdornment position="start">
-                        <Email color="action" />
+                        <Email sx={{ color: '#10b981' }} />
                       </InputAdornment>
                     ),
                   }}
@@ -177,7 +209,10 @@ const ForgotPassword = () => {
                     '& .MuiOutlinedInput-root': {
                       borderRadius: '12px',
                       '&:hover fieldset': {
-                        borderColor: '#4facfe',
+                        borderColor: '#10b981',
+                      },
+                      '&.Mui-focused fieldset': {
+                        borderColor: '#10b981',
                       },
                     },
                   }}
@@ -189,19 +224,20 @@ const ForgotPassword = () => {
                     fullWidth
                     variant="contained"
                     disabled={forgotPasswordMutation.isPending}
+                    startIcon={!forgotPasswordMutation.isPending && <Send />}
                     sx={{
-                      py: 1.5,
+                      py: 1.75,
                       mt: 3,
                       mb: 2,
                       borderRadius: '12px',
-                      background: 'linear-gradient(45deg, #4facfe, #00f2fe)',
+                      background: 'linear-gradient(45deg, #10b981, #059669)',
                       fontSize: '1rem',
-                      fontWeight: 600,
+                      fontWeight: 700,
                       textTransform: 'none',
-                      boxShadow: '0 4px 20px rgba(79, 172, 254, 0.4)',
+                      boxShadow: '0 4px 20px rgba(16, 185, 129, 0.4)',
                       '&:hover': {
-                        background: 'linear-gradient(45deg, #3e9bed, #00d8e8)',
-                        boxShadow: '0 6px 25px rgba(79, 172, 254, 0.6)',
+                        background: 'linear-gradient(45deg, #059669, #047857)',
+                        boxShadow: '0 8px 30px rgba(16, 185, 129, 0.5)',
                       },
                     }}
                   >
@@ -212,60 +248,75 @@ const ForgotPassword = () => {
                     )}
                   </Button>
                 </motion.div>
+
+                <Box sx={{ textAlign: 'center', mt: 2 }}>
+                  <Typography variant="caption" color="text.secondary">
+                    This link will expire in 1 hour for security
+                  </Typography>
+                </Box>
               </form>
             ) : (
-              <Box sx={{ textAlign: 'center', py: 3 }}>
-                <Typography variant="body1" paragraph color="text.secondary">
-                  If you don't see the email, please check your spam folder or try again in a few minutes.
+              <Box sx={{ textAlign: 'center', py: 2 }}>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+                  Didn't receive the email? Check your spam folder or click below to resend.
                 </Typography>
                 <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
                   <Button
-                    component={Link}
-                    to="/login"
+                    onClick={() => {
+                      setSuccess(false);
+                      setEmail('');
+                    }}
                     variant="outlined"
-                    startIcon={<ArrowBack />}
                     sx={{
                       borderRadius: '12px',
                       px: 4,
-                      borderColor: '#4facfe',
-                      color: '#4facfe',
-                      fontWeight: 600,
+                      py: 1.25,
+                      borderColor: '#10b981',
+                      color: '#10b981',
+                      fontWeight: 700,
+                      borderWidth: 2,
+                      mb: 2,
                       '&:hover': {
-                        borderColor: '#00f2fe',
-                        backgroundColor: 'rgba(79, 172, 254, 0.04)',
+                        borderColor: '#059669',
+                        backgroundColor: 'rgba(16, 185, 129, 0.08)',
+                        borderWidth: 2,
                       },
                     }}
                   >
-                    Back to Login
+                    Try Different Email
                   </Button>
                 </motion.div>
               </Box>
             )}
             
-            <Box sx={{ textAlign: 'center', mt: 4 }}>
-              <Typography variant="body2" color="text.secondary">
+            <Box sx={{ textAlign: 'center', mt: 4, pt: 3, borderTop: '1px solid #e5e7eb' }}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2, fontWeight: 500 }}>
                 Remember your password?
               </Typography>
               <motion.div whileHover={{ scale: 1.05 }}>
                 <Button
                   component={Link}
                   to="/login"
+                  variant="outlined"
+                  startIcon={<ArrowBack />}
                   sx={{
-                    mt: 1,
-                    color: '#4facfe',
-                    fontWeight: 600,
-                    textTransform: 'none',
+                    borderRadius: '12px',
+                    px: 4,
+                    py: 1.25,
+                    borderColor: '#10b981',
+                    color: '#10b981',
+                    fontWeight: 700,
+                    borderWidth: 2,
+                    '&:hover': {
+                      borderColor: '#059669',
+                      backgroundColor: 'rgba(16, 185, 129, 0.08)',
+                      borderWidth: 2,
+                    },
                   }}
                 >
-                  Sign In Now
+                  Back to Sign In
                 </Button>
               </motion.div>
-            </Box>
-            
-            <Box sx={{ mt: 4, pt: 3, borderTop: '1px solid #e0e0e0' }}>
-              <Typography variant="caption" color="text.secondary" align="center">
-                For security reasons, the password reset link will expire in 1 hour
-              </Typography>
             </Box>
           </Paper>
         </Container>

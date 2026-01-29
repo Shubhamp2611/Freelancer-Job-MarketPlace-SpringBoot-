@@ -28,7 +28,8 @@ import {
   Description,
   CheckCircle,
   Cancel,
-  Message
+  Message,
+  ArrowForward // ADD THIS IMPORT
 } from '@mui/icons-material';
 import { jobAPI } from '../../api/jobAPI';
 import { proposalAPI } from '../../api/proposalAPI';
@@ -55,7 +56,7 @@ const JobDetails = () => {
   // Proposal actions state (for clients)
   const [selectedProposal, setSelectedProposal] = useState(null);
   const [actionDialogOpen, setActionDialogOpen] = useState(false);
-  const [actionType, setActionType] = useState(''); // 'accept' or 'reject'
+  const [actionType, setActionType] = useState(''); // 'accept' or 'reject' or 'create-contract'
   const [actionMessage, setActionMessage] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
   
@@ -139,8 +140,8 @@ const JobDetails = () => {
   };
 
   const handleAction = async () => {
-    if (!selectedProposal || !actionMessage.trim()) {
-      alert(`Please enter a message for ${actionType === 'accept' ? 'acceptance' : 'rejection'}`);
+    if (!selectedProposal) {
+      alert('No proposal selected');
       return;
     }
 
@@ -148,9 +149,17 @@ const JobDetails = () => {
       setActionLoading(true);
       
       if (actionType === 'accept') {
+        // Accept the proposal
         await proposalAPI.acceptProposal(selectedProposal.id, actionMessage);
         alert('✅ Proposal accepted successfully!');
+        
+        // After accepting, navigate to create contract page
+        navigate(`/proposals/${selectedProposal.id}/create-contract`);
+      } else if (actionType === 'create-contract') {
+        // Directly navigate to create contract (for already accepted proposals)
+        navigate(`/proposals/${selectedProposal.id}/create-contract`);
       } else {
+        // Reject proposal
         await proposalAPI.rejectProposal(selectedProposal.id, actionMessage);
         alert('Proposal rejected.');
       }
@@ -171,11 +180,18 @@ const JobDetails = () => {
     
     if (type === 'accept') {
       setActionMessage(`Congratulations! Your proposal has been accepted for the job "${job.title}". We look forward to working with you.`);
+    } else if (type === 'create-contract') {
+      setActionMessage(''); // No message needed for contract creation
     } else {
       setActionMessage(`Thank you for your proposal. Unfortunately, we have decided to go with another candidate for this project.`);
     }
     
-    setActionDialogOpen(true);
+    if (type === 'create-contract') {
+      // Direct navigation for create-contract
+      navigate(`/proposals/${proposal.id}/create-contract`);
+    } else {
+      setActionDialogOpen(true);
+    }
   };
 
   if (loading) {
@@ -317,7 +333,7 @@ const JobDetails = () => {
               </Box>
             </Box>
             
-            {/* PROPOSAL FORM FOR FREELANCERS */}
+            {/* TWO OPTIONS FOR PROPOSAL SUBMISSION */}
             {isFreelancer && job.status === 'OPEN' && !isJobOwner && (
               <>
                 <Divider sx={{ my: 3 }} />
@@ -326,100 +342,135 @@ const JobDetails = () => {
                   Submit Proposal
                 </Typography>
                 
-                {proposalSuccess && (
-                  <Alert severity="success" sx={{ mb: 3 }}>
-                    {proposalSuccess}
-                  </Alert>
-                )}
-                
-                {error && (
-                  <Alert severity="error" sx={{ mb: 3 }}>
-                    {error}
-                  </Alert>
-                )}
-                
-                <Box component="form" onSubmit={handleProposalSubmit}>
-                  <TextField
-                    fullWidth
-                    multiline
-                    rows={4}
-                    label="Cover Letter"
-                    placeholder="Describe why you're the best fit for this job. Include your relevant experience and approach..."
-                    value={proposalData.coverLetter}
-                    onChange={(e) => setProposalData({
-                      ...proposalData,
-                      coverLetter: e.target.value
-                    })}
-                    margin="normal"
-                    required
-                    disabled={submittingProposal}
-                    helperText="Minimum 50 characters"
-                    error={proposalData.coverLetter.length > 0 && proposalData.coverLetter.length < 50}
-                  />
-                  
-                  <Grid container spacing={2}>
-                    <Grid item xs={12} md={6}>
-                      <TextField
-                        fullWidth
-                        type="number"
-                        label="Your Proposed Price ($)"
-                        value={proposalData.proposedPrice}
-                        onChange={(e) => setProposalData({
-                          ...proposalData,
-                          proposedPrice: e.target.value
-                        })}
-                        margin="normal"
-                        required
-                        disabled={submittingProposal}
-                        helperText={`Client budget: $${job.budget}`}
-                        InputProps={{
-                          startAdornment: <AttachMoney sx={{ mr: 1, color: 'text.secondary' }} />,
-                        }}
-                      />
-                    </Grid>
-                    <Grid item xs={12} md={6}>
-                      <TextField
-                        fullWidth
-                        type="number"
-                        label="Estimated Days to Complete"
-                        value={proposalData.estimatedDays}
-                        onChange={(e) => setProposalData({
-                          ...proposalData,
-                          estimatedDays: e.target.value
-                        })}
-                        margin="normal"
-                        required
-                        disabled={submittingProposal}
-                        helperText={`Client estimate: ${job.estimatedDuration || 'N/A'} days`}
-                        InputProps={{
-                          startAdornment: <AccessTime sx={{ mr: 1, color: 'text.secondary' }} />,
-                        }}
-                      />
-                    </Grid>
+                <Grid container spacing={3}>
+                  {/* OPTION 1: Quick Apply Form (Your existing form) */}
+                  <Grid item xs={12} md={7}>
+                    <Box id="proposal-form">
+                      {proposalSuccess && (
+                        <Alert severity="success" sx={{ mb: 3 }}>
+                          {proposalSuccess}
+                        </Alert>
+                      )}
+                      
+                      {error && (
+                        <Alert severity="error" sx={{ mb: 3 }}>
+                          {error}
+                        </Alert>
+                      )}
+                      
+                      <Box component="form" onSubmit={handleProposalSubmit}>
+                        <TextField
+                          fullWidth
+                          multiline
+                          rows={4}
+                          label="Cover Letter"
+                          placeholder="Describe why you're the best fit for this job. Include your relevant experience and approach..."
+                          value={proposalData.coverLetter}
+                          onChange={(e) => setProposalData({
+                            ...proposalData,
+                            coverLetter: e.target.value
+                          })}
+                          margin="normal"
+                          required
+                          disabled={submittingProposal}
+                          helperText="Minimum 50 characters"
+                          error={proposalData.coverLetter.length > 0 && proposalData.coverLetter.length < 50}
+                        />
+                        
+                        <Grid container spacing={2}>
+                          <Grid item xs={12} md={6}>
+                            <TextField
+                              fullWidth
+                              type="number"
+                              label="Your Proposed Price ($)"
+                              value={proposalData.proposedPrice}
+                              onChange={(e) => setProposalData({
+                                ...proposalData,
+                                proposedPrice: e.target.value
+                              })}
+                              margin="normal"
+                              required
+                              disabled={submittingProposal}
+                              helperText={`Client budget: $${job.budget}`}
+                              InputProps={{
+                                startAdornment: <AttachMoney sx={{ mr: 1, color: 'text.secondary' }} />,
+                              }}
+                            />
+                          </Grid>
+                          <Grid item xs={12} md={6}>
+                            <TextField
+                              fullWidth
+                              type="number"
+                              label="Estimated Days to Complete"
+                              value={proposalData.estimatedDays}
+                              onChange={(e) => setProposalData({
+                                ...proposalData,
+                                estimatedDays: e.target.value
+                              })}
+                              margin="normal"
+                              required
+                              disabled={submittingProposal}
+                              helperText={`Client estimate: ${job.estimatedDuration || 'N/A'} days`}
+                              InputProps={{
+                                startAdornment: <AccessTime sx={{ mr: 1, color: 'text.secondary' }} />,
+                              }}
+                            />
+                          </Grid>
+                        </Grid>
+                        
+                        <Box sx={{ display: 'flex', gap: 2, mt: 3 }}>
+                          <Button
+                            type="submit"
+                            variant="contained"
+                            disabled={submittingProposal}
+                            sx={{ minWidth: 150 }}
+                          >
+                            {submittingProposal ? (
+                              <CircularProgress size={24} />
+                            ) : (
+                              'Submit Proposal'
+                            )}
+                          </Button>
+                          <Button
+                            variant="outlined"
+                            onClick={() => navigate('/jobs')}
+                            disabled={submittingProposal}
+                          >
+                            Cancel
+                          </Button>
+                        </Box>
+                      </Box>
+                    </Box>
                   </Grid>
                   
-                  <Box sx={{ display: 'flex', gap: 2, mt: 3 }}>
-                    <Button
-                      type="submit"
-                      variant="contained"
-                      disabled={submittingProposal}
-                      sx={{ minWidth: 150 }}
-                    >
-                      {submittingProposal ? (
-                        <CircularProgress size={24} />
-                      ) : (
-                        'Submit Proposal'
-                      )}
-                    </Button>
-                    <Button
-                      variant="outlined"
-                      onClick={() => navigate('/jobs')}
-                      disabled={submittingProposal}
-                    >
-                      Cancel
-                    </Button>
-                  </Box>
-                </Box>
+                  {/* OPTION 2: New Detailed Form Link */}
+                  <Grid item xs={12} md={5}>
+                    <Paper variant="outlined" sx={{ p: 3, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                      <Typography variant="h6" gutterBottom>
+                        <Description sx={{ verticalAlign: 'middle', mr: 1 }} />
+                        Detailed Proposal
+                      </Typography>
+                      <Typography variant="body2" color="textSecondary" paragraph>
+                        Use our enhanced proposal form with:
+                      </Typography>
+                      <ul style={{ margin: 0, paddingLeft: 20, marginBottom: 20 }}>
+                        <li><Typography variant="body2">Project breakdown</Typography></li>
+                        <li><Typography variant="body2">Timeline visualization</Typography></li>
+                        <li><Typography variant="body2">Portfolio attachment</Typography></li>
+                        <li><Typography variant="body2">Previous work examples</Typography></li>
+                      </ul>
+                      <Button
+                        variant="outlined"
+                        fullWidth
+                        endIcon={<ArrowForward />}
+                        onClick={() => navigate(`/jobs/${id}/propose`)}
+                        sx={{ mt: 'auto' }}
+                      >
+                        Use Enhanced Form
+                      </Button>
+                    </Paper>
+                  </Grid>
+                </Grid>
               </>
             )}
           </>
@@ -488,7 +539,7 @@ const JobDetails = () => {
                               startIcon={<CheckCircle />}
                               onClick={() => openActionDialog(proposal, 'accept')}
                             >
-                              Accept
+                              Accept & Create Contract
                             </Button>
                             <Button
                               variant="outlined"
@@ -502,11 +553,21 @@ const JobDetails = () => {
                         )}
                         
                         {proposal.status === 'ACCEPTED' && (
-                          <Chip 
-                            label="Accepted" 
-                            color="success" 
-                            icon={<CheckCircle />}
-                          />
+                          <Box sx={{ display: 'flex', gap: 1 }}>
+                            <Chip 
+                              label="Accepted" 
+                              color="success" 
+                              icon={<CheckCircle />}
+                            />
+                            <Button
+                              variant="contained"
+                              size="small"
+                              startIcon={<Description />}
+                              onClick={() => openActionDialog(proposal, 'create-contract')}
+                            >
+                              Create Contract
+                            </Button>
+                          </Box>
                         )}
                         
                         {proposal.status === 'REJECTED' && (
@@ -564,13 +625,13 @@ const JobDetails = () => {
       {/* Action Dialog for Accept/Reject Proposals */}
       <Dialog open={actionDialogOpen} onClose={() => setActionDialogOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>
-          {actionType === 'accept' ? 'Accept Proposal' : 'Reject Proposal'}
+          {actionType === 'accept' ? 'Accept Proposal & Create Contract' : 'Reject Proposal'}
         </DialogTitle>
         <DialogContent>
           <Typography variant="body2" paragraph>
             {actionType === 'accept' 
-              ? `You are about to accept the proposal from ${selectedProposal?.freelancerName}.`
-              : `You are about to reject the proposal from ${selectedProposal?.freelancerName}.`
+              ? `You are accepting the proposal from ${selectedProposal?.freelancerName}. You'll create a contract next.`
+              : `You are rejecting the proposal from ${selectedProposal?.freelancerName}.`
             }
           </Typography>
           <TextField
@@ -593,7 +654,13 @@ const JobDetails = () => {
             onClick={handleAction}
             disabled={actionLoading || !actionMessage.trim()}
           >
-            {actionLoading ? <CircularProgress size={24} /> : (actionType === 'accept' ? 'Accept Proposal' : 'Reject Proposal')}
+            {actionLoading ? (
+              <CircularProgress size={24} />
+            ) : actionType === 'accept' ? (
+              'Accept & Continue'
+            ) : (
+              'Reject Proposal'
+            )}
           </Button>
         </DialogActions>
       </Dialog>

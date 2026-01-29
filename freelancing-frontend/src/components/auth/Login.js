@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars */
 import React, { useState } from 'react';
 import {
   Container,
@@ -26,7 +25,6 @@ import {
   Person,
   Work,
   AdminPanelSettings,
-  ConnectWithoutContact
 } from '@mui/icons-material';
 import { motion } from 'framer-motion';
 
@@ -65,7 +63,7 @@ const Login = () => {
         });
     },
     onError: (error) => {
-      setError(error.response?.data?.message || 'Login failed');
+      setError(error.response?.data?.message || 'Login failed. Please check your credentials.');
     },
   });
 
@@ -86,17 +84,14 @@ const Login = () => {
       'admin': { 
         email: 'admin@marketplace.com', 
         password: 'admin123',
-        color: '#ff4757'
       },
       'client': { 
         email: 'client@example.com', 
         password: 'client123',
-        color: '#2ed573'
       },
       'freelancer': { 
         email: 'freelancer@example.com', 
         password: 'freelancer123',
-        color: '#1e90ff'
       }
     };
     
@@ -110,7 +105,7 @@ const Login = () => {
 
   const containerStyle = {
     minHeight: '100vh',
-    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+    background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -123,33 +118,58 @@ const Login = () => {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
+        style={{ width: '100%', maxWidth: '500px' }}
       >
         <Container maxWidth="sm">
           <Paper 
             elevation={24}
             sx={{ 
               p: { xs: 3, sm: 5 },
-              borderRadius: '20px',
-              background: 'rgba(255, 255, 255, 0.95)',
-              backdropFilter: 'blur(10px)',
+              borderRadius: '24px',
+              background: 'rgba(255, 255, 255, 0.98)',
+              backdropFilter: 'blur(20px)',
               boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
             }}
           >
+            {/* Logo Section */}
             <Box sx={{ textAlign: 'center', mb: 4 }}>
+              <motion.div
+                whileHover={{ scale: 1.05 }}
+                transition={{ type: 'spring', stiffness: 300 }}
+              >
+                <Box
+                  sx={{
+                    width: 80,
+                    height: 80,
+                    margin: '0 auto',
+                    background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+                    borderRadius: '20px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: '0 8px 24px rgba(99, 102, 241, 0.4)',
+                    mb: 2,
+                  }}
+                >
+                  <Typography variant="h3" sx={{ color: 'white', fontWeight: 900 }}>
+                    FH
+                  </Typography>
+                </Box>
+              </motion.div>
               <Typography 
-                variant="h3" 
+                variant="h4" 
                 sx={{ 
                   fontWeight: 800,
-                  background: 'linear-gradient(45deg, #667eea, #764ba2)',
+                  background: 'linear-gradient(45deg, #6366f1, #8b5cf6)',
                   WebkitBackgroundClip: 'text',
                   WebkitTextFillColor: 'transparent',
-                  mb: 1
+                  mb: 0.5
                 }}
               >
                 Welcome Back
               </Typography>
-              <Typography variant="body1" color="text.secondary">
-                Sign in to your account to continue
+              <Typography variant="body1" color="text.secondary" sx={{ fontWeight: 500 }}>
+                Sign in to FreelanceHub to continue
               </Typography>
             </Box>
             
@@ -159,9 +179,10 @@ const Login = () => {
                   severity="error" 
                   sx={{ 
                     mb: 3,
-                    borderRadius: '10px',
+                    borderRadius: '12px',
                     '& .MuiAlert-icon': { alignItems: 'center' }
                   }}
+                  onClose={() => setError('')}
                 >
                   {error}
                 </Alert>
@@ -181,7 +202,7 @@ const Login = () => {
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <Email color="action" />
+                      <Email sx={{ color: '#6366f1' }} />
                     </InputAdornment>
                   ),
                 }}
@@ -189,7 +210,10 @@ const Login = () => {
                   '& .MuiOutlinedInput-root': {
                     borderRadius: '12px',
                     '&:hover fieldset': {
-                      borderColor: '#667eea',
+                      borderColor: '#6366f1',
+                    },
+                    '&.Mui-focused fieldset': {
+                      borderColor: '#6366f1',
                     },
                   },
                 }}
@@ -207,7 +231,7 @@ const Login = () => {
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <Lock color="action" />
+                      <Lock sx={{ color: '#6366f1' }} />
                     </InputAdornment>
                   ),
                   endAdornment: (
@@ -225,23 +249,26 @@ const Login = () => {
                   '& .MuiOutlinedInput-root': {
                     borderRadius: '12px',
                     '&:hover fieldset': {
-                      borderColor: '#667eea',
+                      borderColor: '#6366f1',
+                    },
+                    '&.Mui-focused fieldset': {
+                      borderColor: '#6366f1',
                     },
                   },
                 }}
               />
               
-              <Box sx={{ textAlign: 'right', mt: 1, mb: 3 }}>
+              <Box sx={{ textAlign: 'right', mt: 1.5, mb: 3 }}>
                 <Link 
                   to="/forgot-password" 
                   style={{ 
                     textDecoration: 'none',
-                    color: '#667eea',
+                    color: '#6366f1',
                     fontSize: '0.875rem',
-                    fontWeight: 500,
+                    fontWeight: 600,
                   }}
                 >
-                  Forgot your password?
+                  Forgot password?
                 </Link>
               </Box>
               
@@ -252,16 +279,16 @@ const Login = () => {
                   variant="contained"
                   disabled={loginMutation.isPending}
                   sx={{
-                    py: 1.5,
+                    py: 1.75,
                     borderRadius: '12px',
-                    background: 'linear-gradient(45deg, #667eea, #764ba2)',
+                    background: 'linear-gradient(45deg, #6366f1, #8b5cf6)',
                     fontSize: '1rem',
-                    fontWeight: 600,
+                    fontWeight: 700,
                     textTransform: 'none',
-                    boxShadow: '0 4px 20px rgba(102, 126, 234, 0.4)',
+                    boxShadow: '0 4px 20px rgba(99, 102, 241, 0.4)',
                     '&:hover': {
-                      background: 'linear-gradient(45deg, #5a6fd8, #6b4192)',
-                      boxShadow: '0 6px 25px rgba(102, 126, 234, 0.6)',
+                      background: 'linear-gradient(45deg, #4f46e5, #7c3aed)',
+                      boxShadow: '0 8px 30px rgba(99, 102, 241, 0.5)',
                     },
                   }}
                 >
@@ -275,44 +302,49 @@ const Login = () => {
             </form>
             
             <Divider sx={{ my: 4 }}>
-              <Typography variant="body2" color="text.secondary">
-                Or continue with
+              <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>
+                Quick Access Demo
               </Typography>
             </Divider>
             
             {/* Test Credentials */}
-            <Box sx={{ mb: 4 }}>
+            <Box sx={{ mb: 3 }}>
               <Typography 
-                variant="subtitle2" 
+                variant="caption" 
                 color="text.secondary" 
                 align="center" 
+                display="block"
                 gutterBottom
-                sx={{ mb: 2 }}
+                sx={{ mb: 2, fontWeight: 600 }}
               >
-                Quick Login with Demo Accounts
+                Try the platform with demo accounts
               </Typography>
               <Grid container spacing={2}>
-                {['admin', 'client', 'freelancer'].map((role) => (
+                {[
+                  { role: 'admin', icon: <AdminPanelSettings />, color: '#ef4444' },
+                  { role: 'client', icon: <Person />, color: '#10b981' },
+                  { role: 'freelancer', icon: <Work />, color: '#6366f1' }
+                ].map(({ role, icon, color }) => (
                   <Grid item xs={12} sm={4} key={role}>
-                    <motion.div whileHover={{ y: -2 }}>
+                    <motion.div whileHover={{ y: -4 }} whileTap={{ scale: 0.95 }}>
                       <Button
                         fullWidth
                         variant="outlined"
                         onClick={() => handleTestCredentials(role)}
                         disabled={loginMutation.isPending}
-                        startIcon={
-                          role === 'admin' ? <AdminPanelSettings /> :
-                          role === 'client' ? <Person /> : <Work />
-                        }
+                        startIcon={icon}
                         sx={{
                           py: 1.5,
-                          borderRadius: '10px',
+                          borderRadius: '12px',
                           textTransform: 'capitalize',
-                          fontWeight: 600,
-                          borderColor: '#e0e0e0',
+                          fontWeight: 700,
+                          borderColor: '#e5e7eb',
+                          color: color,
+                          borderWidth: 2,
                           '&:hover': {
-                            borderColor: '#667eea',
-                            backgroundColor: 'rgba(102, 126, 234, 0.04)',
+                            borderColor: color,
+                            backgroundColor: `${color}10`,
+                            borderWidth: 2,
                           },
                         }}
                       >
@@ -324,8 +356,8 @@ const Login = () => {
               </Grid>
             </Box>
             
-            <Box sx={{ textAlign: 'center', mt: 4 }}>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            <Box sx={{ textAlign: 'center', mt: 4, pt: 3, borderTop: '1px solid #e5e7eb' }}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2, fontWeight: 500 }}>
                 Don't have an account?
               </Typography>
               <motion.div whileHover={{ scale: 1.05 }}>
@@ -337,40 +369,27 @@ const Login = () => {
                   sx={{
                     borderRadius: '12px',
                     px: 4,
-                    borderColor: '#667eea',
-                    color: '#667eea',
-                    fontWeight: 600,
+                    py: 1.25,
+                    borderColor: '#6366f1',
+                    color: '#6366f1',
+                    fontWeight: 700,
                     textTransform: 'none',
+                    borderWidth: 2,
                     '&:hover': {
-                      borderColor: '#764ba2',
-                      backgroundColor: 'rgba(102, 126, 234, 0.04)',
+                      borderColor: '#4f46e5',
+                      backgroundColor: 'rgba(99, 102, 241, 0.08)',
+                      borderWidth: 2,
                     },
                   }}
                 >
                   Create New Account
                 </Button>
               </motion.div>
-              
-              <motion.div whileHover={{ scale: 1.05 }} style={{ marginTop: '16px' }}>
-                <Button
-                  component={Link}
-                  to="/connection-test"
-                  variant="text"
-                  startIcon={<ConnectWithoutContact />}
-                  sx={{
-                    color: 'text.secondary',
-                    textTransform: 'none',
-                    fontWeight: 500,
-                  }}
-                >
-                  Test Backend Connection
-                </Button>
-              </motion.div>
             </Box>
             
-            <Box sx={{ mt: 4, pt: 3, borderTop: '1px solid #e0e0e0' }}>
-              <Typography variant="caption" color="text.secondary" align="center">
-                By signing in, you agree to our Terms of Service and Privacy Policy
+            <Box sx={{ mt: 4 }}>
+              <Typography variant="caption" color="text.secondary" align="center" display="block">
+                By signing in, you agree to our <Link to="/terms" style={{ color: '#6366f1', textDecoration: 'none', fontWeight: 600 }}>Terms</Link> and <Link to="/privacy" style={{ color: '#6366f1', textDecoration: 'none', fontWeight: 600 }}>Privacy Policy</Link>
               </Typography>
             </Box>
           </Paper>
