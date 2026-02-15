@@ -16,6 +16,7 @@ import {
   TableRow,
   IconButton,
   Tooltip,
+  Skeleton,
 } from '@mui/material';
 import {
   People,
@@ -31,6 +32,7 @@ import {
 } from '@mui/icons-material';
 
 const AdminDashboard = () => {
+  const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
     totalUsers: 1248,
     totalJobs: 456,
@@ -39,6 +41,14 @@ const AdminDashboard = () => {
     newUsersThisMonth: 156,
     completionRate: 94,
   });
+
+  useEffect(() => {
+    // Simulate loading delay
+    const timer = setTimeout(() => {
+      setLoading(false);
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, []);
 
   const [recentUsers, setRecentUsers] = useState([
     { id: 1, name: 'Sarah Johnson', email: 'sarah@example.com', role: 'FREELANCER', joined: '2 hours ago', status: 'active' },
@@ -122,9 +132,48 @@ const AdminDashboard = () => {
       active: { bg: '#10b98115', color: '#10b981', label: 'Active' },
       pending: { bg: '#f59e0b15', color: '#f59e0b', label: 'Pending' },
     };
-    const { bg, color, label } = config[status] || config.active;
+    const { bg, color, label } = config[status] || config.OPEN;
     return <Chip label={label} size="small" sx={{ bgcolor: bg, color, fontWeight: 600 }} />;
   };
+
+  if (loading) {
+    return (
+      <Box sx={{ bgcolor: '#f9fafb', minHeight: '100vh', py: 4 }}>
+        <Container maxWidth="lg">
+          {/* Header Skeleton */}
+          <Box sx={{ mb: 4 }}>
+            <Skeleton width="35%" height={40} sx={{ mb: 1 }} />
+            <Skeleton width="50%" height={24} />
+          </Box>
+
+          {/* Stats Skeleton */}
+          <Grid container spacing={3} sx={{ mb: 4 }}>
+            {[1, 2, 3, 4, 5, 6].map(i => (
+              <Grid item xs={12} sm={6} md={3} key={i}>
+                <Skeleton
+                  variant="rectangular"
+                  height={140}
+                  sx={{ borderRadius: 3 }}
+                />
+              </Grid>
+            ))}
+          </Grid>
+
+          {/* Recent Users Skeleton */}
+          <Box sx={{ mb: 4 }}>
+            <Skeleton width="20%" height={32} sx={{ mb: 2 }} />
+            <Skeleton variant="rectangular" height={300} sx={{ borderRadius: 2 }} />
+          </Box>
+
+          {/* Recent Jobs Skeleton */}
+          <Box>
+            <Skeleton width="20%" height={32} sx={{ mb: 2 }} />
+            <Skeleton variant="rectangular" height={250} sx={{ borderRadius: 2 }} />
+          </Box>
+        </Container>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ bgcolor: '#f9fafb', minHeight: '100vh', py: 4 }}>

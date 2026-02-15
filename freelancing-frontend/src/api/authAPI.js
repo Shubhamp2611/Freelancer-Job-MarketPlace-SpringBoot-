@@ -27,6 +27,9 @@ export const authAPI = {
   resetPassword: (data) => 
     axiosInstance.post('/auth/reset-password', data),
   
+  refreshToken: (refreshToken) => 
+    axiosInstance.post('/auth/refresh-token', refreshToken),
+  
   getCurrentUser: async () => {
     try {
       const response = await axiosInstance.get('/profile/me');

@@ -30,9 +30,9 @@ export const jobAPI = {
     axiosInstance.delete(`/jobs/${id}`),
   
   // ✅ Search jobs
-  searchJobs: (keyword, page = 0, size = 10) => 
+  searchJobs: (keyword, page = 0, size = 10, sortBy = 'createdAt', direction = 'DESC') => 
     axiosInstance.get('/jobs/search', {
-      params: { keyword, page, size }
+      params: { keyword, page, size, sortBy, direction }
     }),
   
   // ✅ Get jobs with filter (legacy support)

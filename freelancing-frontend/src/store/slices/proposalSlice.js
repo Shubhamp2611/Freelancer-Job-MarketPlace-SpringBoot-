@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import api from '../../api/proposalAPI';
+import { proposalAPI as api } from '../../api/proposalAPI';
 
 export const submitProposal = createAsyncThunk(
   'proposals/submit',

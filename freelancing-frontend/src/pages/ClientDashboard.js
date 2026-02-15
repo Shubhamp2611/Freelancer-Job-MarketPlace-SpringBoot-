@@ -13,6 +13,7 @@ import {
   Avatar,
   IconButton,
   Tooltip,
+  Skeleton,
 } from '@mui/material';
 import {
   Add,
@@ -217,12 +218,54 @@ const ClientDashboard = () => {
 
   if (loading) {
     return (
-      <Container maxWidth="lg">
-        <Box sx={{ textAlign: 'center', py: 8 }}>
-          <CircularProgress size={48} />
-          <Typography sx={{ mt: 2 }}>Loading your dashboard...</Typography>
-        </Box>
-      </Container>
+      <Box sx={{ bgcolor: '#f9fafb', minHeight: '100vh', py: 4 }}>
+        <Container maxWidth="lg">
+          {/* Header Skeleton */}
+          <Box sx={{ mb: 4 }}>
+            <Skeleton width="40%" height={40} sx={{ mb: 1 }} />
+            <Skeleton width="60%" height={24} />
+          </Box>
+
+          {/* Stats Skeleton */}
+          <Grid container spacing={3} sx={{ mb: 4 }}>
+            {[1, 2, 3, 4].map(i => (
+              <Grid item xs={12} sm={6} md={3} key={i}>
+                <Skeleton
+                  variant="rectangular"
+                  height={140}
+                  sx={{ borderRadius: 3 }}
+                />
+              </Grid>
+            ))}
+          </Grid>
+
+          {/* Recent Jobs Skeleton */}
+          <Box sx={{ mb: 4 }}>
+            <Skeleton width="25%" height={32} sx={{ mb: 2 }} />
+            {[1, 2, 3].map(i => (
+              <Skeleton
+                key={i}
+                variant="rectangular"
+                height={120}
+                sx={{ borderRadius: 2, mb: 2 }}
+              />
+            ))}
+          </Box>
+
+          {/* Proposals Skeleton */}
+          <Box>
+            <Skeleton width="25%" height={32} sx={{ mb: 2 }} />
+            {[1, 2].map(i => (
+              <Skeleton
+                key={i}
+                variant="rectangular"
+                height={100}
+                sx={{ borderRadius: 2, mb: 2 }}
+              />
+            ))}
+          </Box>
+        </Container>
+      </Box>
     );
   }
 

@@ -7,6 +7,12 @@ export const paymentAPI = {
       params: { clientId }
     }),
   
+  // Release milestone payment
+  releaseMilestone: (contractId, milestoneId, clientId) => 
+    axiosInstance.post(`/payments/release/${contractId}`, null, {
+      params: { milestoneId, clientId }
+    }),
+  
   // Get payment history
   getPaymentHistory: (userId) => 
     axiosInstance.get(`/payments/history/${userId}`),

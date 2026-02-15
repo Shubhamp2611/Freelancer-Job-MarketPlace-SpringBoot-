@@ -1,6 +1,5 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import { ThemeProvider, createTheme } from '@mui/material';
 import { Provider } from 'react-redux';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -8,6 +7,10 @@ import store from './store/store';
 import Header from './components/common/Header';
 import Footer from './components/common/Footer';
 import ProtectedRoute from './components/common/ProtectedRoute';
+
+// Context Providers
+import NotificationProvider from './contexts/NotificationContext';
+import ThemeProvider from './contexts/ThemeContext';
 
 // Auth Components
 import Login from './components/auth/Login';
@@ -24,6 +27,12 @@ import ContractsPage from './pages/ContractsPage';
 import ProfilePage from './pages/ProfilePage';
 import ConnectionTest from './pages/ConnectionTest';
 import MyProposalsPage from './pages/MyProposalsPage';
+import SettingsPage from './pages/SettingsPage';
+import HelpPage from './pages/HelpPage';
+import TermsPage from './pages/TermsPage';
+import PrivacyPage from './pages/PrivacyPage';
+import FreelancersPage from './pages/FreelancersPage';
+import PortfolioPage from './pages/PortfolioPage';
 
 // Job Components
 import CreateJob from './components/jobs/CreateJob';
@@ -36,72 +45,36 @@ import ContractDetails from './components/contracts/ContractDetails';
 import CompleteContract from './components/contracts/CompleteContract';
 import FundEscrow from './components/contracts/FundEscrow';
 
-// NEW COMPONENTS - ADD THESE IMPORTS
+// Proposal & Payment Components
 import CreateProposal from './components/proposals/CreateProposal';
+import ProposalDetails from './pages/ProposalDetails';
 import EscrowPayment from './components/payments/EscrowPayment';
 
-const theme = createTheme({
-  palette: {
-    primary: {
-      main: '#1976d2',
-    },
-    secondary: {
-      main: '#dc004e',
-    },
-    background: {
-      default: '#f5f5f5',
-    },
-  },
-  typography: {
-    fontFamily: '"Roboto", "Helvetica", "Arial", sans-serif',
-    h4: {
-      fontWeight: 600,
-    },
-  },
-  components: {
-    MuiButton: {
-      styleOverrides: {
-        root: {
-          textTransform: 'none',
-          borderRadius: 8,
-        },
-      },
-    },
-    MuiPaper: {
-      styleOverrides: {
-        root: {
-          borderRadius: 12,
-        },
-      },
-    },
-  },
-});
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      refetchOnWindowFocus: false,
-      retry: 1,
-      staleTime: 5 * 60 * 1000,
-    },
-  },
-});
-
 function App() {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        refetchOnWindowFocus: false,
+        retry: 1,
+        staleTime: 5 * 60 * 1000,
+      },
+    },
+  });
+
   return (
     <Provider store={store}>
-      <QueryClientProvider client={queryClient}>
-        <ThemeProvider theme={theme}>
-          <Router>
-            <div className="App" style={{ 
-              minHeight: '100vh', 
-              display: 'flex', 
-              flexDirection: 'column',
-              backgroundColor: '#f5f5f5'
-            }}>
-              <Header />
-              <main style={{ flex: 1, padding: '20px' }}>
-                <Routes>
+      <ThemeProvider>
+        <NotificationProvider>
+          <QueryClientProvider client={queryClient}>
+            <Router>
+              <div className="App" style={{ 
+                minHeight: '100vh', 
+                display: 'flex', 
+                flexDirection: 'column',
+              }}>
+                <Header />
+                <main style={{ flex: 1, padding: '20px' }}>
+                  <Routes>
                   {/* Public Routes */}
                   <Route path="/login" element={<Login />} />
                   <Route path="/register" element={<Register />} />
@@ -132,6 +105,13 @@ function App() {
                       <MyProposalsPage />
                     </ProtectedRoute>
                   } />
+
+                  <Route path="/proposals/:proposalId" element={
+                    <ProtectedRoute>
+                      <ProposalDetails />
+                    </ProtectedRoute>
+                  } />
+                  
                   
                   <Route path="/freelancer" element={
                     <ProtectedRoute allowedRoles={['FREELANCER']}>
@@ -211,6 +191,33 @@ function App() {
                       <ProfilePage />
                     </ProtectedRoute>
                   } />
+
+                  <Route path="/settings" element={
+                    <ProtectedRoute>
+                      <SettingsPage />
+                    </ProtectedRoute>
+                  } />
+
+                  <Route path="/portfolio" element={
+                    <ProtectedRoute>
+                      <PortfolioPage />
+                    </ProtectedRoute>
+                  } />
+
+                  <Route path="/freelancers" element={
+                    <ProtectedRoute>
+                      <FreelancersPage />
+                    </ProtectedRoute>
+                  } />
+
+                  <Route path="/help" element={
+                    <ProtectedRoute>
+                      <HelpPage />
+                    </ProtectedRoute>
+                  } />
+
+                  <Route path="/terms" element={<TermsPage />} />
+                  <Route path="/privacy" element={<PrivacyPage />} />
                   
                   {/* 404 Route */}
                   <Route path="*" element={
@@ -224,9 +231,10 @@ function App() {
               <Footer />
             </div>
           </Router>
-        </ThemeProvider>
-      </QueryClientProvider>
-    </Provider>
+        </QueryClientProvider>
+      </NotificationProvider>
+    </ThemeProvider>
+  </Provider>
   );
 }
 

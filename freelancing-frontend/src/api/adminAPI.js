@@ -7,6 +7,6 @@ export const adminAPI = {
   getFinancialReport: () => 
     axiosInstance.get('/admin/financials'),
   
-  getRecentUsers: () => 
+  getUsers: () => 
     axiosInstance.get('/admin/users'),
 };

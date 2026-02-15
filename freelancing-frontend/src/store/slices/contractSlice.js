@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import api from '../../api/contractAPI';
+import { contractAPI as api } from '../../api/contractAPI';
 
 export const createContract = createAsyncThunk(
   'contracts/create',

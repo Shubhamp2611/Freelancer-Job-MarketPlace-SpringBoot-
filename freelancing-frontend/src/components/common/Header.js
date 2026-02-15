@@ -49,7 +49,7 @@ import {
 } from '@mui/icons-material';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { logout } from '../../store/slices/authSlice';
+import { clearUser } from '../../store/slices/userSlice';
 
 const Header = ({ toggleTheme, mode }) => {
   const [anchorEl, setAnchorEl] = useState(null);
