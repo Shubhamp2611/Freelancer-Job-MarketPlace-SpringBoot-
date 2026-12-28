@@ -168,5 +168,12 @@ class MySqlIntegrationTest {
                         .header("Authorization", "Bearer " + clientToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.profilePictureUrl").isNotEmpty());
+
+        // Verify freelancer-job matching endpoint returns scored explanation
+        mockMvc.perform(get("/api/jobs/" + jobId + "/recommended-freelancers")
+                        .header("Authorization", "Bearer " + clientToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].score").isNumber())
+                .andExpect(jsonPath("$[0].explanation").isNotEmpty());
     }
 }

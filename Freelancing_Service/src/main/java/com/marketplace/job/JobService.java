@@ -1,6 +1,9 @@
 package com.marketplace.job;
 
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
@@ -8,6 +11,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
+import com.marketplace.contract.Contract;
+import com.marketplace.contract.ContractRepository;
+import com.marketplace.contract.ContractStatus;
+import com.marketplace.user.Role;
 import com.marketplace.user.User;
 import com.marketplace.user.UserRepository;
 
@@ -19,11 +26,13 @@ public class JobService {
 
 	private final JobRepository jobRepository;
 	private final UserRepository userRepository;
+	private final ContractRepository contractRepository;
 	
-	public JobService(JobRepository jobRepository, UserRepository userRepository) {
+	public JobService(JobRepository jobRepository, UserRepository userRepository, ContractRepository contractRepository) {
 		super();
 		this.jobRepository = jobRepository;
 		this.userRepository = userRepository;
+		this.contractRepository = contractRepository;
 	}
 	
 	// Create a new job
@@ -133,6 +142,54 @@ public class JobService {
 	public Page<JobResponseDTO> searchJobs(String keyword, Pageable pageable){
 		Page<Job> jobs = jobRepository.searchJobs(keyword, pageable);
 		return jobs.map(this::convertToDTO);
+	}
+
+	// Recommend freelancers for a job with an explainable score
+	public List<FreelancerMatchDTO> recommendFreelancers(Long jobId) {
+		Job job = jobRepository.findById(jobId)
+				.orElseThrow(() -> new RuntimeException("Job not found"));
+
+		Set<String> jobTokens = Arrays.stream(
+						((job.getSkillsRequired() != null ? job.getSkillsRequired() : "") + " " + job.getTitle())
+								.toLowerCase().split("[,\\s]+"))
+				.filter(s -> s.length() > 1)
+				.collect(Collectors.toSet());
+
+		return userRepository.findByRole(Role.FREELANCER).stream()
+				.map(f -> scoreFreelancer(f, jobTokens))
+				.sorted(Comparator.comparingInt(FreelancerMatchDTO::score).reversed())
+				.limit(10)
+				.toList();
+	}
+
+	private FreelancerMatchDTO scoreFreelancer(User freelancer, Set<String> jobTokens) {
+		List<Contract> contracts = contractRepository.findByFreelancer(freelancer);
+		long completed = contracts.stream().filter(c -> c.getStatus() == ContractStatus.COMPLETED).count();
+		double avgRating = contracts.stream()
+				.filter(c -> c.getClientRating() != null)
+				.mapToInt(Contract::getClientRating)
+				.average()
+				.orElse(0.0);
+
+		String historyText = contracts.stream()
+				.map(c -> (c.getTitle() + " " + c.getDescription()).toLowerCase())
+				.collect(Collectors.joining(" "));
+		long matchedTokens = jobTokens.stream().filter(historyText::contains).count();
+
+		int score = 20; // base availability score
+		if (freelancer.isEmailVerified()) score += 15;
+		score += (int) Math.min(30, completed * 10);
+		score += (int) Math.round(avgRating * 4); // up to +20
+		if (!jobTokens.isEmpty()) {
+			score += (int) Math.min(15, (matchedTokens * 15) / jobTokens.size());
+		}
+		score = Math.min(100, score);
+
+		String explanation = String.format(
+				"%d completed contract(s), %.1f avg rating, %d/%d skill keyword match(es)%s",
+				completed, avgRating, matchedTokens, jobTokens.size(),
+				freelancer.isEmailVerified() ? ", verified email" : "");
+		return new FreelancerMatchDTO(freelancer.getId(), freelancer.getName(), freelancer.getEmail(), score, explanation);
 	}
 	
 	private JobResponseDTO convertToDTO(Job job) {

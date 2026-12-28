@@ -87,8 +87,9 @@
 - [x] **File Uploads, Email Verification & Admin Disputes**: Added `V4__user_profile_and_verification.sql`, `POST /api/profile/picture`, `POST /api/auth/verify-email`, `PUT /api/contracts/{id}/dispute`, and `PUT /api/admin/contracts/{id}/resolve-dispute` (with `REFUND` ledger entry on cancellation).
 
 ### Phase 4: Production & Standing Out
-- [ ] Production deployment with Docker, HTTPS, structured logging, health checks (Spring Actuator), automated DB backups, and OpenAPI/Swagger docs.
-- [ ] **Distinctive Feature**: AI matching of freelancers to jobs with a short explanation of why (e.g., Python/AI service).
+- [x] **Health Checks & OpenAPI Docs**: Added `spring-boot-starter-actuator` (`/actuator/health`), Docker `HEALTHCHECK`, and `springdoc-openapi-starter-webmvc-ui` (`/v3/api-docs`, `/swagger-ui.html`).
+- [x] **Explainable Freelancer–Job Matching**: Added `GET /api/jobs/{jobId}/recommended-freelancers` (`FreelancerMatchDTO` with 0–100 score and plain-English explanation).
+- [ ] **Deployment & Spring Boot 4.x**: Deploy with Docker + HTTPS + automated DB backups, and upgrade Spring Boot `3.5.16` → `4.x` (on Java 25).
 
 ---
 

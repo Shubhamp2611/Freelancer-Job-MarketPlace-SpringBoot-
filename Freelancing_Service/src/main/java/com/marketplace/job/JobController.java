@@ -99,4 +99,10 @@ public class JobController {
         Page<JobResponseDTO> jobs = jobService.searchJobs(keyword, type, minBudget, maxBudget, pageable);
         return ResponseEntity.ok(jobs);
     }
+
+    //GET: Recommend freelancers for a job
+    @GetMapping("/{jobId}/recommended-freelancers")
+    public ResponseEntity<List<FreelancerMatchDTO>> recommendFreelancers(@PathVariable Long jobId) {
+        return ResponseEntity.ok(jobService.recommendFreelancers(jobId));
+    }
 }
