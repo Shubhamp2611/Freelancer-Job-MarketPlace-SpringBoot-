@@ -43,6 +43,11 @@ public class Proposal {
 	@Column(nullable = false)
 	private Integer estimatedDays;
 	
+//	@OneToOne(mappedBy = "proposal", fetch = FetchType.LAZY)
+//	@JsonIgnore
+//	private Contract contract;
+
+	
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
 	private  ProposalStatus status = ProposalStatus.PENDING;

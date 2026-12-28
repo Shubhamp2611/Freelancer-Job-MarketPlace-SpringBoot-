@@ -87,6 +87,24 @@ public class ProposalService {
 		return convertToDTO(proposal);
 	}
 	
+	// Add these methods to ProposalService.java
+
+	// Get all proposals
+	public List<ProposalResponseDTO> getAllProposals() {
+	    List<Proposal> proposals = proposalRepository.findAll();
+	    return proposals.stream()
+	            .map(this::convertToDTO)
+	            .collect(Collectors.toList());
+	}
+
+	// Get proposals by status
+	public List<ProposalResponseDTO> getProposalsByStatus(ProposalStatus status) {
+	    List<Proposal> proposals = proposalRepository.findByStatus(status);
+	    return proposals.stream()
+	            .map(this::convertToDTO)
+	            .collect(Collectors.toList());
+	}
+	
 	//Get proposals for a job (client can view all proposals for their job)
 	public List<ProposalResponseDTO> getProposalsForJob(Long jobId, Long clientId){
 		Job job = jobRepository.findById(jobId)
@@ -244,4 +262,22 @@ public class ProposalService {
 	    
 	    return contract;
 	}
+
+	public List<ProposalResponseDTO> getProposalsByFreelancer(String username) {
+
+	    User freelancer = userRepository.findByEmail(username)
+	            .orElseThrow(() -> new RuntimeException("User not found with username: " + username));
+
+	    // Verify role
+	    if (freelancer.getRole() != com.marketplace.user.Role.FREELANCER) {
+	        throw new RuntimeException("Only freelancers can view their proposals");
+	    }
+
+	    List<Proposal> proposals = proposalRepository.findByFreelancer(freelancer);
+
+	    return proposals.stream()
+	            .map(this::convertToDTO)
+	            .collect(Collectors.toList());
+	}
+
 }

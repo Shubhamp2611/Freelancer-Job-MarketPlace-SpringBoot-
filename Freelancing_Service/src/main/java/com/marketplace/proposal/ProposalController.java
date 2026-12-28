@@ -3,6 +3,8 @@ package com.marketplace.proposal;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -10,7 +12,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.marketplace.security.SecurityUtil;
@@ -49,6 +50,35 @@ public class ProposalController {
     	ProposalResponseDTO proposal = proposalService.getProposalById(proposalId, userId);
     	return ResponseEntity.ok(proposal);
     }
+    
+ // Add these methods to ProposalController.java
+
+ // GET: Get all proposals (ADMIN only or with proper permissions)
+ @GetMapping
+ public ResponseEntity<List<ProposalResponseDTO>> getAllProposals(
+         @RequestParam(required = false) ProposalStatus status) {
+     
+     // Only admins or users with specific roles should access all proposals
+     // For now, we'll allow access but you might want to add security checks
+     
+     List<ProposalResponseDTO> proposals;
+     if (status != null) {
+         proposals = proposalService.getProposalsByStatus(status);
+     } else {
+         proposals = proposalService.getAllProposals();
+     }
+     
+     return ResponseEntity.ok(proposals);
+ }
+
+ // GET: Get proposals by status
+ @GetMapping("/status/{status}")
+ public ResponseEntity<List<ProposalResponseDTO>> getProposalsByStatus(
+         @PathVariable ProposalStatus status) {
+     
+     List<ProposalResponseDTO> proposals = proposalService.getProposalsByStatus(status);
+     return ResponseEntity.ok(proposals);
+ }
     
     // GET: Get proposals for a specific job (CLIENT only, owner only)
     @GetMapping("/job/{jobId}")

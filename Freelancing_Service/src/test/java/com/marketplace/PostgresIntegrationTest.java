@@ -1,5 +1,6 @@
 package com.marketplace;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -7,6 +8,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
+
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -16,7 +22,7 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -26,16 +32,17 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @Testcontainers
 @SpringBootTest(properties = {
         "spring.jpa.hibernate.ddl-auto=validate",
+        "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect",
         "spring.flyway.enabled=true",
         "jwt.secret=test-secret-key-that-is-at-least-32-characters-long-123456",
         "razorpay.webhook-secret=test_webhook_secret_123"
 })
 @AutoConfigureMockMvc
-class MySqlIntegrationTest {
+class PostgresIntegrationTest {
 
     @Container
     @ServiceConnection
-    static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:8.0");
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
 
     @Autowired
     private MockMvc mockMvc;
@@ -57,18 +64,18 @@ class MySqlIntegrationTest {
     }
 
     @Test
-    void flywayValidateAndHiringFlowOnRealMySql() throws Exception {
-        String clientToken = registerAndGetToken("MySQL Client", "mysql-client@test.com", "CLIENT");
-        String freelancerToken = registerAndGetToken("MySQL Freelancer", "mysql-fl@test.com", "FREELANCER");
+    void flywayValidateAndHiringFlowOnEmptyPostgres() throws Exception {
+        String clientToken = registerAndGetToken("PG Client", "pg-client@test.com", "CLIENT");
+        String freelancerToken = registerAndGetToken("PG Freelancer", "pg-fl@test.com", "FREELANCER");
 
         String jobReq = """
                 {
-                  "title":"MySQL Verified Job",
-                  "description":"Testing Flyway and Hibernate validate on real MySQL",
+                  "title":"Postgres Verified Job",
+                  "description":"Testing Flyway and Hibernate validate on PostgreSQL",
                   "type":"FIXED_PRICE",
                   "budget":500.00,
                   "estimatedDuration":7,
-                  "skillsRequired":"Java,MySQL"
+                  "skillsRequired":"Java,PostgreSQL"
                 }
                 """;
         MvcResult jobRes = mockMvc.perform(post("/api/jobs")
@@ -80,7 +87,7 @@ class MySqlIntegrationTest {
         long jobId = objectMapper.readTree(jobRes.getResponse().getContentAsString()).get("id").asLong();
 
         String proposalReq = String.format(
-                "{\"jobId\":%d,\"coverLetter\":\"Experienced Java and MySQL developer ready to deliver on schedule.\",\"proposedPrice\":500.00,\"estimatedDays\":5}",
+                "{\"jobId\":%d,\"coverLetter\":\"Experienced Java and PostgreSQL developer ready to deliver on schedule.\",\"proposedPrice\":500.00,\"estimatedDays\":5}",
                 jobId);
         MvcResult propRes = mockMvc.perform(post("/api/proposals")
                         .header("Authorization", "Bearer " + freelancerToken)
@@ -98,9 +105,10 @@ class MySqlIntegrationTest {
         String contractReq = String.format("""
                 {
                   "proposalId":%d,
-                  "title":"MySQL Contract",
-                  "description":"Verify end-to-end persistence on MySQL",
+                  "title":"Postgres Contract",
+                  "description":"Verify end-to-end persistence on PostgreSQL",
                   "startDate":"2026-12-29T10:00:00",
+                  "dueDate":"2027-01-10T10:00:00",
                   "deadline":"2027-01-10T10:00:00"
                 }
                 """, proposalId);
@@ -141,14 +149,12 @@ class MySqlIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED"));
 
-        // Verify freelancer ledger history has the milestone release
         mockMvc.perform(get("/api/payments/history")
                         .header("Authorization", "Bearer " + freelancerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].entryType").value("MILESTONE_RELEASE"))
                 .andExpect(jsonPath("$[0].amount").value(500.0));
 
-        // Verify filtered job search endpoint works
         mockMvc.perform(get("/api/jobs/search")
                         .param("type", "FIXED_PRICE")
                         .param("minBudget", "100")
@@ -156,12 +162,10 @@ class MySqlIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").isArray());
 
-        // Verify forgot-password endpoint
         mockMvc.perform(post("/api/auth/forgot-password")
-                        .param("email", "mysql-client@test.com"))
+                        .param("email", "pg-client@test.com"))
                 .andExpect(status().isOk());
 
-        // Verify profile picture upload endpoint
         MockMultipartFile pic = new MockMultipartFile("file", "avatar.png", "image/png", new byte[]{1, 2, 3, 4});
         mockMvc.perform(multipart("/api/profile/picture")
                         .file(pic)
@@ -169,11 +173,45 @@ class MySqlIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.profilePictureUrl").isNotEmpty());
 
-        // Verify freelancer-job matching endpoint returns scored explanation
         mockMvc.perform(get("/api/jobs/" + jobId + "/recommended-freelancers")
                         .header("Authorization", "Bearer " + clientToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].score").isNumber())
                 .andExpect(jsonPath("$[0].explanation").isNotEmpty());
+    }
+
+    @Test
+    void flywayBaselineOnExistingRenderSchemaCopy() throws Exception {
+        try (PostgreSQLContainer<?> existingPg = new PostgreSQLContainer<>("postgres:16-alpine")) {
+            existingPg.start();
+            // Simulate a pre-existing Render schema (V1 tables already present without flyway_schema_history)
+            try (Connection conn = DriverManager.getConnection(
+                    existingPg.getJdbcUrl(), existingPg.getUsername(), existingPg.getPassword());
+                 Statement st = conn.createStatement()) {
+                st.execute("""
+                    CREATE TABLE users (
+                        id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                        name VARCHAR(255) NOT NULL,
+                        email VARCHAR(255) NOT NULL UNIQUE,
+                        password VARCHAR(255) NOT NULL,
+                        role VARCHAR(255) NOT NULL,
+                        created_at TIMESTAMP(6)
+                    );
+                    CREATE TABLE jobs (id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY);
+                    CREATE TABLE proposals (id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY);
+                    CREATE TABLE contracts (id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY);
+                    CREATE TABLE milestones (id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY);
+                """);
+            }
+
+            Flyway flyway = Flyway.configure()
+                    .dataSource(existingPg.getJdbcUrl(), existingPg.getUsername(), existingPg.getPassword())
+                    .baselineOnMigrate(true)
+                    .locations("classpath:db/migration")
+                    .load();
+            var result = flyway.migrate();
+            // V1 is baselined (skipped); V2, V3, V4 are applied cleanly
+            assertEquals("4", result.targetSchemaVersion);
+        }
     }
 }

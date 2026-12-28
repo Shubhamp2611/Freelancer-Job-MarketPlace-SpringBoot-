@@ -540,7 +540,7 @@ public class ContractService {
         dto.setTitle(contract.getTitle());
         dto.setDescription(contract.getDescription());
         dto.setStatus(contract.getStatus());
-        dto.setTotalAmout(contract.getTotalAmount());
+        dto.setTotalAmount(contract.getTotalAmount());
         dto.setPlatformFee(contract.getPlatformFee());
         dto.setFreelancerEarnings(contract.getFreelancerEarnings());
         dto.setStartDate(contract.getStartDate());

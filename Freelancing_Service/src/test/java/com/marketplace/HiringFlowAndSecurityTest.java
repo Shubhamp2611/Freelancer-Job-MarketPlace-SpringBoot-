@@ -117,6 +117,7 @@ class HiringFlowAndSecurityTest {
                   "title":"API Contract",
                   "description":"Build and test API",
                   "startDate":"2026-12-29T10:00:00",
+                  "dueDate":"2027-01-15T10:00:00",
                   "deadline":"2027-01-15T10:00:00"
                 }
                 """, proposalId);
