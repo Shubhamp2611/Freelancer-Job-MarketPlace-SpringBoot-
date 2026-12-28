@@ -2,6 +2,7 @@ package com.marketplace.contract;
 
 import java.time.LocalDateTime;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.marketplace.user.User;
 
 import jakarta.persistence.Column;
@@ -24,6 +25,7 @@ public class ContractMessage {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 	
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "contract_id", nullable = false)
     private Contract contract;

@@ -3,6 +3,7 @@ package com.marketplace.proposal;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import com.marketplace.contract.ContractResponseDTO;
@@ -80,7 +81,7 @@ public class ProposalService {
 		//check if user has permission (either freelancer who sumitted or client who owns the job)
 		if(!proposal.getFreelancer().getId().equals(userId) &&
 				!proposal.getJob().getClient().getId().equals(userId)) {
-			throw new RuntimeException("You don't have permission to view this proposal");
+			throw new AccessDeniedException("You don't have permission to view this proposal");
 		}
 		
 		return convertToDTO(proposal);
@@ -93,7 +94,7 @@ public class ProposalService {
 		
 		//verify client owns the job
 		if(!job.getClient().getId().equals(clientId)) {
-			throw new RuntimeException("You can only view proposals for you own jobs");
+			throw new AccessDeniedException("You can only view proposals for you own jobs");
 		}
 		
 		List<Proposal> proposals = proposalRepository.findByJob(job);
@@ -117,14 +118,18 @@ public class ProposalService {
 	public ProposalResponseDTO acceptProposal(Long proposalId, Long clientId, String message) {
 		Proposal proposal = proposalRepository.findById(proposalId)
 				.orElseThrow(() -> new RuntimeException("Proposal not found"));
+
+		// Lock the parent job row to prevent concurrent acceptance of two proposals
+		Job job = jobRepository.findByIdForUpdate(proposal.getJob().getId())
+				.orElseThrow(() -> new RuntimeException("Job not found"));
 		
 		//Verify client owns the job
-		if(!proposal.getJob().getClient().getId().equals(clientId)) {
-			throw new RuntimeException("You can only accept proposal for your own jobs");
+		if(!job.getClient().getId().equals(clientId)) {
+			throw new AccessDeniedException("You can only accept proposal for your own jobs");
 		}
 		
 		//Check if job is still open
-		if(proposal.getJob().getStatus() != JobStatus.OPEN) {
+		if(job.getStatus() != JobStatus.OPEN) {
 		   throw new RuntimeException("Cannot accpet proposal for a closed job");
 		}
 		
@@ -134,7 +139,7 @@ public class ProposalService {
 		}
 		
 		//Check if another proposal was already accepted for this job
-		if (proposalRepository.findAcceptedProposalByJob(proposal.getJob()).isPresent()){            
+		if (proposalRepository.findAcceptedProposalByJob(job).isPresent()){            
 			throw new RuntimeException("A proposal has already been accepted for this job");
         }
 		
@@ -143,7 +148,6 @@ public class ProposalService {
 		proposal.setClientMessage(message);
 		
 		//Update Job status and assign freelancer
-		Job job = proposal.getJob();
 		job.setStatus(JobStatus.IN_PROGRESS);
 		job.setAssignedFreelancer(proposal.getFreelancer());
 		jobRepository.save(job);
@@ -170,7 +174,7 @@ public class ProposalService {
 		
 		//Verify client owns the job
 		if(!proposal.getJob().getClient().getId().equals(clientId)) {
-			throw new RuntimeException("You can only reject proposals for your own jobs");
+			throw new AccessDeniedException("You can only reject proposals for your own jobs");
 		}
 		
 		//Check if proposal is still pending
@@ -178,7 +182,7 @@ public class ProposalService {
 			throw new RuntimeException("This proposal is no longer availble");
 		}
 		
-		proposal.setStatus(ProposalStatus.PENDING);
+		proposal.setStatus(ProposalStatus.REJECTED);
 		proposal.setClientMessage(message);
 		
 		Proposal savedProposal = proposalRepository.save(proposal);
@@ -192,13 +196,15 @@ public class ProposalService {
 		
 		//Verify freelancer owns the proposal
 		if(!proposal.getFreelancer().getId().equals(freelancerId)) {
-			throw new RuntimeException("You can only withdraw your own proposals");
+			throw new AccessDeniedException("You can only withdraw your own proposals");
 		}
 		
 		//Check if proposal is still pending
 		if(proposal.getStatus() != ProposalStatus.PENDING) {
 			throw new RuntimeException("Connot withdraw a proposal that is already"+proposal.getStatus());
 		}
+
+		proposal.setStatus(ProposalStatus.WITHDRAWN);
 		
 		Proposal savedProposal = proposalRepository.save(proposal);
 		return convertToDTO(savedProposal);

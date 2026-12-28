@@ -5,6 +5,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import com.marketplace.user.User;
@@ -83,7 +84,7 @@ public class JobService {
 		
 		//verify clients owns the job
 		if(!job.getClient().getId().equals(clientId)) {
-			throw new RuntimeException("You can only update your own jobs");
+			throw new AccessDeniedException("You can only update your own jobs");
 		}
 		
 		//can only update if job is still open
@@ -110,7 +111,10 @@ public class JobService {
 
 		//verify client owns the job
 		if(!job.getClient().getId().equals(clientId)) {
-            throw new RuntimeException("You can only delete your own jobs");
+            throw new AccessDeniedException("You can only delete your own jobs");
+		}
+		if(job.getStatus() != JobStatus.OPEN) {
+			throw new RuntimeException("Only OPEN jobs can be cancelled");
 		}
 		
 		job.setStatus(JobStatus.CANCELLED);

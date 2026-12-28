@@ -2,18 +2,26 @@ package com.marketplace.job;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.marketplace.user.User;
 
+import jakarta.persistence.LockModeType;
+
 @Repository
 public interface JobRepository extends JpaRepository<Job, Long>{
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT j FROM Job j WHERE j.id = :id")
+	Optional<Job> findByIdForUpdate(@Param("id") Long id);
 
 	List<Job> findByClient(User client);
 	
