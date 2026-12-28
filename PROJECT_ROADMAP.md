@@ -1,0 +1,96 @@
+# Freelancer Job Marketplace — Project State & Roadmap
+
+> Single source of truth covering what is already built, what was fixed, and the 4-phase roadmap to make the platform production-ready.
+
+---
+
+## 1. Current State & Verification
+
+- **Backend (`Freelancing_Service`)**: Compiles and starts cleanly on Spring Boot `3.2.0` / Java `17`. All **4** backend tests pass (`./mvnw test` using H2 in-memory DB).
+- **Frontend (`freelancing-frontend`)**: Builds cleanly on React `18.2.0` / CRA (`npm run build` exits `0`, `310.33 kB` gzipped JS bundle, with non-blocking ESLint warnings).
+
+---
+
+## 2. Architecture & What Is Built
+
+### Backend (`Freelancing_Service`)
+- **Stack**: Spring Boot `3.2.0`, Java `17`, Spring Data JPA / Hibernate `6.3.1`, Spring Security (stateless JWT via `jjwt` `0.11.5`), Spring Validation, MySQL (`mysql-connector-j`), H2 (tests), Lombok.
+- **Domain Model**:
+  - `User` (`id`, `name`, `email`, `password`, `role`: `CLIENT | FREELANCER | ADMIN | USER`, `createdAt`)
+  - `RefreshToken` (`id`, `token`, `expiryDate`, `user`)
+  - `Job` (`id`, `title`, `description`, `status`, `type`, `budget`, `estimatedDuration`, `skillsRequired`, `client`, `assignedFreelancer`, `createdAt`, `deadline`)
+  - `Proposal` (`id`, `job`, `freelancer`, `coverLetter`, `proposedPrice`, `estimatedDays`, `status`, `submittedAt`, `respondedAt`, `clientMessage`)
+  - `Contract` (`id`, `proposal`, `client`, `freelancer`, `job`, `title`, `description`, `status`, `totalAmount`, `escrowFunded`, `startDate`, `deadline`, ratings/reviews)
+  - `Milestone` (linked to `Contract`, ordered by `sequence`, tracks deliverables, approval, revision requests)
+  - `ContractMessage` (`id`, `contract`, `sender`, `message`, `sendAt`, `isRead`, `readAt`, `attachmentUrl`, `attachmentName`, `type`)
+- **Implemented APIs**:
+  - `AuthController` (`/api/auth/register`, `/login`, `/refresh-token`)
+  - `ProfileController` (`/api/profile/me`, `/api/profile`, `/freelancers`, `/clients`)
+  - `AdminController` (`/api/admin/dashboard`, `/financials`, `/users`)
+  - `JobController` (`/api/jobs`, `/open`, `/my-jobs`, `/{jobId}`, `/search`)
+  - `ProposalController` (`/api/proposals`, `/{id}`, `/job/{jobId}`, `/my-proposals`, `/{id}/accept|reject|withdraw`)
+  - `ContractController` (`/api/contracts`, `/{id}`, `/my-contracts`, `/{id}/milestones`, `/{id}/fund-escrow`, `/milestones/{id}/submit|approve|request-revision`, `/{id}/complete`, `/{id}/review`, `/{id}/messages`)
+
+### Frontend (`freelancing-frontend`)
+- **Stack**: React `18.2.0`, Create React App (`react-scripts` `5.0.1`), React Router `6.20.1`, Redux Toolkit, TanStack React Query, Axios `1.6.2`, Material UI v5, Tailwind CSS `3.4`, Framer Motion, Recharts, Lucide React.
+- **Structure**:
+  - `src/api/`: `axiosConfig.js` (Bearer auth, duplicate request cancellation, `401` refresh-token retry) + `authAPI`, `jobAPI`, `proposalAPI`, `contractAPI`, `paymentAPI`, `profileAPI`, `adminAPI`.
+  - `src/store/`: Redux slices (`auth`, `job`, `proposal`, `contract`, `notification`, `user`).
+  - `src/pages/` & `src/components/`: Role-protected dashboards (`AdminDashboard`, `ClientDashboard`, `FreelancerDashboard`), job/proposal/contract/milestone/escrow flows, profile, portfolio, settings, and connection test.
+
+---
+
+## 3. Recent Fixes & Improvements Completed
+
+1. **Startup-Blocking Bugs Fixed**:
+   - Changed `Contract.proposal` from `@OneToMany` to `@OneToOne`.
+   - Fixed `ContractMessageRepository.findByContractOrderBySentAtAsc` → `findByContractOrderBySendAtAsc` to match `ContractMessage.sendAt`.
+2. **Security & Access Control**:
+   - Fixed `SecurityConfig.java` route ordering so `/api/jobs/my-jobs` requires `ROLE_CLIENT` and public job routes are restricted to `HttpMethod.GET`.
+   - Blocked `Role.ADMIN` self-registration in `AuthService.register()`.
+   - Added `try/catch` in `JwtFilter` so malformed/expired JWTs do not crash requests.
+   - Tightened `ProtectedRoute.js` so missing `userRole` redirects to `/login`.
+3. **Missing Endpoints & Error Handling**:
+   - Added `ProfileController`, `UserProfileDTO`, `AdminController`, `GET /api/jobs`, and `GET /api/contracts/{contractId}/milestones`.
+   - Updated `GlobalExceptionHandler` to `@RestControllerAdvice` returning structured JSON errors (`timestamp`, `status`, `error`, `message`).
+4. **Frontend Alignment & Tests**:
+   - Added `401` refresh-token retry in `axiosConfig.js` and aligned `paymentAPI.js` with `ContractController`.
+   - Fixed missing `@mui/icons-material` imports in `MyProposalsPage.js`, `ProfilePage.js`, and `SettingsPage.js` so `npm run build` succeeds.
+   - Added H2-backed MockMvc tests in `SecurityAndEndpointsTest.java` and fixed `FreelancingServiceApplicationTests.java`.
+
+---
+
+## 4. Production Roadmap (4 Phases)
+
+> **Core Goal**: Make one hiring flow trustworthy end-to-end:
+> `post job → proposal → contract → fund milestone → deliver → approve → payout → review`
+
+### Phase 1: Foundation
+- [x] Move JWT secret (`JwtUtil.java` now reads `jwt.secret` / `JWT_SECRET` env var) and Docker DB credentials to environment variables.
+- [x] Profile-gate `com.marketplace.tes` (`TestController`, `UserTestController` annotated with `@Profile("dev")`).
+- [ ] Upgrade Spring Boot (`3.2.0` → `3.5.x` → `4.2.x` on Java 25, checking current Spring release support).
+- [ ] Migrate frontend from deprecated Create React App (`react-scripts`) to **Vite**.
+- [ ] Add **Flyway** for database migrations.
+- [x] Add **Docker Compose** (`docker-compose.yml` + `Freelancing_Service/Dockerfile`) and **CI** (`.github/workflows/ci.yml`) to run backend tests and frontend build on every push.
+
+### Phase 2: Correctness & Security
+- [ ] Audit and enforce resource ownership on every endpoint (e.g., prevent IDOR on contracts, proposals, milestones, messages).
+- [ ] Enforce explicit state-machine transitions for `Job`, `Proposal`, `Contract`, and `Milestone` statuses (e.g., prevent jumping from `PENDING` to `COMPLETED`).
+- [ ] Ensure `BigDecimal` is used consistently for all money calculations, wrap proposal acceptance in `@Transactional`, and add pessimistic/optimistic locking so two proposals cannot both be accepted for the same job.
+- [ ] Add integration tests against real MySQL using **Testcontainers** covering the full hiring flow and edge cases.
+
+### Phase 3: Real Product Features
+- [ ] **Payments (Razorpay test mode)**: Replace the `escrowFunded` boolean with verified webhooks, idempotency keys, and a proper **ledger table** (verify legal/compliance rules before going live with real funds).
+- [ ] **Real-time Chat & Notifications**: Implement Spring WebSocket/STOMP on the backend and replace `socket.io-client` on the frontend with a STOMP client.
+- [ ] **Missing Product Flows**: File uploads (`/api/profile/picture`, contract attachments), email verification, password reset (`/api/auth/forgot-password`, `/reset-password`), search with filters & pagination, and admin dispute handling.
+
+### Phase 4: Production & Standing Out
+- [ ] Production deployment with Docker, HTTPS, structured logging, health checks (Spring Actuator), automated DB backups, and OpenAPI/Swagger docs.
+- [ ] **Distinctive Feature**: AI matching of freelancers to jobs with a short explanation of why (e.g., Python/AI service).
+
+---
+
+## 5. Immediate Next Step (Starting Phase 1)
+1. Configure a persistent `jwt.secret` and DB credentials via environment variables.
+2. Profile-gate (`@Profile("dev")`) or remove `com.marketplace.tes`.
+3. Add `Dockerfile` + `docker-compose.yml` + Flyway initial migration.
