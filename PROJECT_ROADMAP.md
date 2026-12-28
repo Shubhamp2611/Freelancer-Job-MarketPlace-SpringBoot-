@@ -83,7 +83,8 @@
 - [x] **Payments (Razorpay test mode)**: Added `V2__ledger.sql`, `LedgerEntry`, `PaymentService` (HMAC-SHA256 webhook verification + idempotency keys), and `PaymentController` (`/api/payments/escrow/{id}`, `/webhook/razorpay`, `/history`, `/withdraw`), wired into `ContractService.approveMilestone`.
 - [ ] **Real-time Chat & Notifications**: Implement Spring WebSocket/STOMP on the backend and replace `socket.io-client` on the frontend with a STOMP client.
 - [x] **Password Reset & Filtered Search**: Added `V3__password_reset.sql`, `PasswordResetToken`, `/api/auth/forgot-password`, `/api/auth/reset-password`, and filtered/paginated `/api/jobs/search` (`type`, `minBudget`, `maxBudget`, `keyword`).
-- [ ] **Remaining Phase 3**: Spring WebSocket/STOMP chat (replace `socket.io-client`), file uploads, email verification, and admin dispute handling.
+- [x] **Real-time Chat & Notifications**: Added Spring WebSocket/STOMP (`WebSocketConfig`, `/ws`, `SimpMessagingTemplate` broadcast on `ContractService.sendMessage`) and replaced `socket.io-client` with `@stomp/stompjs` (`src/api/stompClient.js`).
+- [ ] **Remaining Phase 3**: File uploads, email verification, and admin dispute handling.
 
 ### Phase 4: Production & Standing Out
 - [ ] Production deployment with Docker, HTTPS, structured logging, health checks (Spring Actuator), automated DB backups, and OpenAPI/Swagger docs.

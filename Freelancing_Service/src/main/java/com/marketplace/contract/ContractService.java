@@ -13,6 +13,7 @@ import com.marketplace.proposal.ProposalStatus;
 import com.marketplace.user.User;
 import com.marketplace.user.UserRepository;
 import jakarta.transaction.Transactional;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
@@ -33,6 +34,7 @@ public class ContractService {
     private final UserRepository userRepository;
     private final ContractMessageRepository messageRepository;
     private final LedgerEntryRepository ledgerRepository;
+    private final SimpMessagingTemplate messagingTemplate;
     
     public ContractService(ContractRepository contractRepository,
                           MilestoneRepository milestoneRepository,
@@ -40,7 +42,8 @@ public class ContractService {
                           JobRepository jobRepository,
                           UserRepository userRepository,
                           ContractMessageRepository messageRepository,
-                          LedgerEntryRepository ledgerRepository) {
+                          LedgerEntryRepository ledgerRepository,
+                          SimpMessagingTemplate messagingTemplate) {
         this.contractRepository = contractRepository;
         this.milestoneRepository = milestoneRepository;
         this.proposalRepository = proposalRepository;
@@ -48,6 +51,7 @@ public class ContractService {
         this.userRepository = userRepository;
         this.messageRepository = messageRepository;
         this.ledgerRepository = ledgerRepository;
+        this.messagingTemplate = messagingTemplate;
     }
     
     // Create contract from accepted proposal
@@ -401,7 +405,8 @@ public class ContractService {
         contractMessage.setSender(user);
         contractMessage.setMessage(message);
         
-        messageRepository.save(contractMessage);
+        ContractMessage saved = messageRepository.save(contractMessage);
+        messagingTemplate.convertAndSend("/topic/contracts/" + contractId + "/messages", saved);
     }
     
     // Get contract messages
