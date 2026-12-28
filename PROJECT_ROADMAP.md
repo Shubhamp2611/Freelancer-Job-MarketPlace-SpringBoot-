@@ -77,7 +77,7 @@
 - [x] Audit and enforce resource ownership on every endpoint (returns `403 Forbidden` via `AccessDeniedException` on IDOR attempts across jobs, proposals, contracts, milestones, and messages).
 - [x] Enforce explicit state-machine transitions for `Job`, `Proposal`, `Contract`, and `Milestone` statuses (fixed `rejectProposal`/`withdrawProposal` statuses, `fundEscrow` → `IN_PROGRESS`, `approveMilestone` → `PAID`, `completeContract` / `submitReview` / `deleteJob` guards).
 - [x] Ensure `BigDecimal` is used consistently for all money calculations (`platformFee`, `freelancerEarnings`, `amountInEscrow`, `amountPaidToFreelancer`), wrap proposal acceptance in `@Transactional`, and add pessimistic write locking (`JobRepository.findByIdForUpdate`) so two proposals cannot both be accepted for the same job.
-- [ ] Add integration tests against real MySQL using **Testcontainers** covering the full hiring flow and edge cases.
+- [x] Add integration tests against real MySQL using **Testcontainers** (`MySqlIntegrationTest.java` with Flyway + `ddl-auto=validate`).
 
 ### Phase 3: Real Product Features
 - [ ] **Payments (Razorpay test mode)**: Replace the `escrowFunded` boolean with verified webhooks, idempotency keys, and a proper **ledger table** (verify legal/compliance rules before going live with real funds).
