@@ -91,4 +91,15 @@ class SecurityAndEndpointsTest {
         dev.setActiveProfiles("dev");
         new JwtUtil("", 86400000L, dev).generateToken("dev@test.com");
     }
+
+    @Test
+    void actuatorHealthAndOpenApiDocsAreAccessible() throws Exception {
+        mockMvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openapi").exists());
+    }
 }
