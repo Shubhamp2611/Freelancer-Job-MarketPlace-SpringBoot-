@@ -68,8 +68,8 @@
 ### Phase 1: Foundation
 - [x] Move JWT secret (`JwtUtil.java` now reads `jwt.secret` / `JWT_SECRET` env var) and Docker DB credentials to environment variables.
 - [x] Profile-gate `com.marketplace.tes` (`TestController`, `UserTestController` annotated with `@Profile("dev")`).
-- [ ] Upgrade Spring Boot (`3.2.0` → `3.5.x` → `4.2.x` on Java 25, checking current Spring release support).
-- [ ] Migrate frontend from deprecated Create React App (`react-scripts`) to **Vite**.
+- [x] Upgrade Spring Boot (`3.2.0` → `3.5.16` completed; `4.x` on Java 25 next).
+- [x] Migrate frontend from deprecated Create React App (`react-scripts`) to **Vite** (`vite.config.mjs`, `index.html`, `VITE_API_URL`).
 - [ ] Add **Flyway** for database migrations.
 - [x] Add **Docker Compose** (`docker-compose.yml` + `Freelancing_Service/Dockerfile`) and **CI** (`.github/workflows/ci.yml`) to run backend tests and frontend build on every push.
 

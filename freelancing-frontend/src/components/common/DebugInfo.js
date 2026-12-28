@@ -21,8 +21,8 @@ const DebugInfo = () => {
     'Token Exists': token ? 'Yes' : 'No',
     'Token Length': token ? token.length : 0,
     'Token Preview': token ? `${token.substring(0, 20)}...` : 'None',
-    'API Base URL': process.env.REACT_APP_API_URL || 'http://localhost:10000/api',
-    'Environment': process.env.NODE_ENV,
+    'API Base URL': import.meta.env.VITE_API_URL || 'http://localhost:10000/api',
+    'Environment': import.meta.env.MODE,
     'User Agent': navigator.userAgent,
   };
 
