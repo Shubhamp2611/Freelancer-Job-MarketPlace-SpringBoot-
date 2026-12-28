@@ -74,9 +74,9 @@
 - [x] Add **Docker Compose** (`docker-compose.yml` + `Freelancing_Service/Dockerfile`) and **CI** (`.github/workflows/ci.yml`) to run backend tests and frontend build on every push.
 
 ### Phase 2: Correctness & Security
-- [ ] Audit and enforce resource ownership on every endpoint (e.g., prevent IDOR on contracts, proposals, milestones, messages).
-- [ ] Enforce explicit state-machine transitions for `Job`, `Proposal`, `Contract`, and `Milestone` statuses (e.g., prevent jumping from `PENDING` to `COMPLETED`).
-- [ ] Ensure `BigDecimal` is used consistently for all money calculations, wrap proposal acceptance in `@Transactional`, and add pessimistic/optimistic locking so two proposals cannot both be accepted for the same job.
+- [x] Audit and enforce resource ownership on every endpoint (returns `403 Forbidden` via `AccessDeniedException` on IDOR attempts across jobs, proposals, contracts, milestones, and messages).
+- [x] Enforce explicit state-machine transitions for `Job`, `Proposal`, `Contract`, and `Milestone` statuses (fixed `rejectProposal`/`withdrawProposal` statuses, `fundEscrow` → `IN_PROGRESS`, `approveMilestone` → `PAID`, `completeContract` / `submitReview` / `deleteJob` guards).
+- [x] Ensure `BigDecimal` is used consistently for all money calculations (`platformFee`, `freelancerEarnings`, `amountInEscrow`, `amountPaidToFreelancer`), wrap proposal acceptance in `@Transactional`, and add pessimistic write locking (`JobRepository.findByIdForUpdate`) so two proposals cannot both be accepted for the same job.
 - [ ] Add integration tests against real MySQL using **Testcontainers** covering the full hiring flow and edge cases.
 
 ### Phase 3: Real Product Features
