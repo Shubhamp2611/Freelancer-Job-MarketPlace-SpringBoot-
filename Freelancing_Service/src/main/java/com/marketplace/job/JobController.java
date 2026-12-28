@@ -82,6 +82,9 @@ public class JobController {
     @GetMapping("/search")
     public ResponseEntity<Page<JobResponseDTO>> searchJobs(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) JobType type,
+            @RequestParam(required = false) java.math.BigDecimal minBudget,
+            @RequestParam(required = false) java.math.BigDecimal maxBudget,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
@@ -93,7 +96,7 @@ public class JobController {
         Pageable pageable = PageRequest.of(page, size, Sort.by(sortDirection, sortBy));
         
         keyword = keyword != null ? keyword : "";
-        Page<JobResponseDTO> jobs = jobService.searchJobs(keyword, pageable);
+        Page<JobResponseDTO> jobs = jobService.searchJobs(keyword, type, minBudget, maxBudget, pageable);
         return ResponseEntity.ok(jobs);
     }
 }

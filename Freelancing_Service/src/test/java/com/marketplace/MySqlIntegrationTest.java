@@ -145,5 +145,18 @@ class MySqlIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].entryType").value("MILESTONE_RELEASE"))
                 .andExpect(jsonPath("$[0].amount").value(500.0));
+
+        // Verify filtered job search endpoint works
+        mockMvc.perform(get("/api/jobs/search")
+                        .param("type", "FIXED_PRICE")
+                        .param("minBudget", "100")
+                        .param("maxBudget", "1000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray());
+
+        // Verify forgot-password endpoint
+        mockMvc.perform(post("/api/auth/forgot-password")
+                        .param("email", "mysql-client@test.com"))
+                .andExpect(status().isOk());
     }
 }

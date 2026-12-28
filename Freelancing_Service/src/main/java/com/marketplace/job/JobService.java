@@ -121,6 +121,14 @@ public class JobService {
 		jobRepository.save(job);
 	}
 	
+	//Search jobs with optional filters
+	public Page<JobResponseDTO> searchJobs(String keyword, JobType type, java.math.BigDecimal minBudget,
+	                                       java.math.BigDecimal maxBudget, Pageable pageable) {
+		Page<Job> jobs = jobRepository.searchJobsFiltered(
+				keyword != null ? keyword : "", type, minBudget, maxBudget, pageable);
+		return jobs.map(this::convertToDTO);
+	}
+
 	//Search jobs
 	public Page<JobResponseDTO> searchJobs(String keyword, Pageable pageable){
 		Page<Job> jobs = jobRepository.searchJobs(keyword, pageable);

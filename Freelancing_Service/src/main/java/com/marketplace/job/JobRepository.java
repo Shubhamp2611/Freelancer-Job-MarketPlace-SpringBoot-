@@ -31,6 +31,20 @@ public interface JobRepository extends JpaRepository<Job, Long>{
 	
 	List<Job> findByAssignedFreelancer(User freelancer);
 	
+    // Search jobs by title or description with optional filters
+	@Query("SELECT j FROM Job j WHERE j.status = 'OPEN' AND " +
+		    "(:keyword = '' OR LOWER(j.title) LIKE LOWER(CONCAT('%', :keyword,'%')) OR " +
+		    "LOWER(j.description) LIKE LOWER(CONCAT('%', :keyword, '%'))) AND " +
+		    "(:type IS NULL OR j.type = :type) AND " +
+		    "(:minBudget IS NULL OR j.budget >= :minBudget) AND " +
+		    "(:maxBudget IS NULL OR j.budget <= :maxBudget)")
+	Page<Job> searchJobsFiltered(
+			@Param("keyword") String keyword,
+			@Param("type") JobType type,
+			@Param("minBudget") BigDecimal minBudget,
+			@Param("maxBudget") BigDecimal maxBudget,
+			Pageable pageable);
+
     // Search jobs by title or description
 	@Query("SELECT j FROM Job j WHERE j.status = 'OPEN' AND "+
 		    "(LOWER(j.title) LIKE LOWER(CONCAT('%', :keyword,'%')) OR "+
