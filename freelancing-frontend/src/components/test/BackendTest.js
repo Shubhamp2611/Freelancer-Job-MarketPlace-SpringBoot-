@@ -9,7 +9,7 @@ const BackendTest = () => {
   const testConnection = async () => {
     try {
       setStatus('testing');
-      const response = await axios.get('http://localhost:8080/api/health');
+      const response = await axios.get('https://freelancer-job-marketplace-springboot.onrender.com/api/health');
       setStatus('connected');
       setMessage(`Backend is UP: ${JSON.stringify(response.data)}`);
     } catch (error) {

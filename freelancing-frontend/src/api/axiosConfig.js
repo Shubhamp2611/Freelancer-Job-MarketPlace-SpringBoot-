@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:10000/api';
+const API_BASE_URL = process.env.REACT_APP_API_URL || 'https://freelancer-job-marketplace-springboot.onrender.com/api';
 
 const axiosInstance = axios.create({
   baseURL: API_BASE_URL,
@@ -10,6 +10,10 @@ const axiosInstance = axios.create({
   timeout: 10000,
 });
 
+// Request deduplication cache
+const requestCache = new Map();
+const requestControllers = new Map();
+
 // Request interceptor
 axiosInstance.interceptors.request.use(
   (config) => {
@@ -17,6 +21,21 @@ axiosInstance.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    
+    // Create unique request key
+    const requestKey = `${config.method}-${config.url}-${JSON.stringify(config.params || {})}`;
+    
+    // Cancel duplicate requests
+    if (requestControllers.has(requestKey)) {
+      const previousController = requestControllers.get(requestKey);
+      previousController.abort();
+    }
+    
+    // Create new abort controller for this request
+    const controller = new AbortController();
+    config.signal = controller.signal;
+    requestControllers.set(requestKey, controller);
+    
     return config;
   },
   (error) => {
@@ -28,9 +47,17 @@ axiosInstance.interceptors.request.use(
 // Response interceptor
 axiosInstance.interceptors.response.use(
   (response) => {
+    const requestKey = `${response.config.method}-${response.config.url}-${JSON.stringify(response.config.params || {})}`;
+    requestControllers.delete(requestKey);
     return response;
   },
-  (error) => {
+  async (error) => {
+    // Don't treat aborted requests as errors
+    if (axios.isCancel(error)) {
+      console.log('Previous request cancelled:', error.message);
+      return Promise.reject(error);
+    }
+    
     // Log error for debugging
     console.error('API Error:', {
       url: error.config?.url,
@@ -39,10 +66,40 @@ axiosInstance.interceptors.response.use(
       message: error.message
     });
     
-    // Handle 401 Unauthorized
-    if (error.response?.status === 401) {
-      console.log('Token expired or invalid, redirecting to login');
+    // Clean up request controller
+    if (error.config) {
+      const requestKey = `${error.config.method}-${error.config.url}-${JSON.stringify(error.config.params || {})}`;
+      requestControllers.delete(requestKey);
+    }
+    
+    // Handle 429 Too Many Requests with retry
+    if (error.response?.status === 429) {
+      console.warn('Rate limited (429). Please wait before making more requests.');
+      // Don't show alert, let the component handle it gracefully
+    }
+    
+    // Handle 401 Unauthorized — attempt refresh token once before logging out
+    const originalRequest = error.config;
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !originalRequest.url?.includes('/auth/')) {
+      originalRequest._retry = true;
+      const refreshToken = localStorage.getItem('refreshToken');
+      if (refreshToken) {
+        try {
+          const res = await axios.post(`${API_BASE_URL}/auth/refresh-token`, refreshToken, {
+            headers: { 'Content-Type': 'text/plain' },
+          });
+          const newToken = res.data?.accessToken || res.data?.token;
+          if (newToken) {
+            localStorage.setItem('token', newToken);
+            originalRequest.headers.Authorization = `Bearer ${newToken}`;
+            return axiosInstance(originalRequest);
+          }
+        } catch (refreshErr) {
+          // Fall through to logout
+        }
+      }
       localStorage.removeItem('token');
+      localStorage.removeItem('refreshToken');
       localStorage.removeItem('user');
       window.location.href = '/login';
     }

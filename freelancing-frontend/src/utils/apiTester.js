@@ -21,7 +21,7 @@ export const testProposalEndpoints = async () => {
     'Authorization': `Bearer ${token}`
   };
 
-  const baseUrl = 'http://localhost:10000/api';
+  const baseUrl = 'https://freelancer-job-marketplace-springboot.onrender.com/api';
 
   // Test 1: Get all proposals
   console.log('\n📋 Test 1: GET /proposals (all proposals)');
@@ -107,7 +107,7 @@ export const testUserEndpoints = async () => {
     'Authorization': `Bearer ${token}`
   };
 
-  const baseUrl = 'http://localhost:10000/api';
+  const baseUrl = 'https://freelancer-job-marketplace-springboot.onrender.com/api';
 
   // Test user profile
   console.log('\n📋 Test 1: GET /users/profile (current user)');

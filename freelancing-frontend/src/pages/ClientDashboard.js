@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Container,
   Grid,
@@ -14,6 +14,7 @@ import {
   IconButton,
   Tooltip,
   Skeleton,
+  Alert,
 } from '@mui/material';
 import {
   Add,
@@ -27,12 +28,16 @@ import {
   ArrowForward,
   Schedule,
   MoreVert,
+  Refresh,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { jobAPI } from '../api/jobAPI';
 
 const ClientDashboard = () => {
   const navigate = useNavigate();
+  const isMountedRef = useRef(true);
+  const retryCountRef = useRef(0);
+  
   const [stats, setStats] = useState({
     activeJobs: 0,
     totalJobs: 0,
@@ -43,19 +48,33 @@ const ClientDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [recentJobs, setRecentJobs] = useState([]);
   const [user, setUser] = useState(null);
+  const [error, setError] = useState(null);
+  const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
+    isMountedRef.current = true;
     const userData = JSON.parse(localStorage.getItem('user') || '{}');
-    setUser(userData);
+    if (isMountedRef.current) {
+      setUser(userData);
+    }
     fetchDashboardData();
+    
+    return () => {
+      isMountedRef.current = false;
+    };
   }, []);
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = async (attempt = 1) => {
     try {
+      if (!isMountedRef.current) return;
       setLoading(true);
+      setError(null);
+      
       // Fetch client's jobs
       const response = await jobAPI.getJobs('my-jobs');
       const jobs = response.data || [];
+      
+      if (!isMountedRef.current) return;
       
       const activeJobs = jobs.filter(job => job.status === 'OPEN').length;
       
@@ -68,11 +87,50 @@ const ClientDashboard = () => {
       });
       
       setRecentJobs(jobs.slice(0, 3));
+      retryCountRef.current = 0;
     } catch (error) {
+      if (!isMountedRef.current) return;
+      
       console.error('Error fetching dashboard data:', error);
+      
+      // Handle 429 rate limit with retry logic
+      if (error.response?.status === 429) {
+        const maxRetries = 3;
+        const retryDelay = Math.min(1000 * Math.pow(2, attempt - 1), 10000); // Exponential backoff: 1s, 2s, 4s...
+        
+        if (attempt < maxRetries) {
+          console.log(`Rate limited. Retrying in ${retryDelay}ms... (Attempt ${attempt}/${maxRetries})`);
+          setError(`API rate limited. Retrying in ${retryDelay / 1000}s...`);
+          retryCountRef.current = attempt;
+          
+          // Auto-retry after delay
+          setTimeout(() => {
+            if (isMountedRef.current) {
+              fetchDashboardData(attempt + 1);
+            }
+          }, retryDelay);
+        } else {
+          setError('Service temporarily unavailable due to high traffic. Please try again in a moment.');
+        }
+      } else if (error.response?.status === 401) {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        navigate('/login');
+      } else {
+        setError('Failed to load dashboard data. Please try again.');
+      }
     } finally {
-      setLoading(false);
+      if (isMountedRef.current) {
+        setLoading(false);
+        setRetrying(false);
+      }
     }
+  };
+
+  const handleRetry = () => {
+    setRetrying(true);
+    retryCountRef.current = 0;
+    fetchDashboardData();
   };
 
   const getStatusColor = (status) => {
@@ -314,6 +372,28 @@ const ClientDashboard = () => {
             </Button>
           </Box>
         </Box>
+
+        {/* Error Alert */}
+        {error && (
+          <Alert
+            severity="warning"
+            onClose={handleRetry}
+            action={
+              <Button
+                color="inherit"
+                size="small"
+                startIcon={<Refresh />}
+                onClick={handleRetry}
+                disabled={retrying}
+              >
+                {retrying ? 'Retrying...' : 'Retry'}
+              </Button>
+            }
+            sx={{ mb: 3 }}
+          >
+            {error} {retryCountRef.current > 0 && `(Attempt ${retryCountRef.current})`}
+          </Alert>
+        )}
 
         {/* Stats Grid */}
         <Grid container spacing={3} sx={{ mb: 4 }}>

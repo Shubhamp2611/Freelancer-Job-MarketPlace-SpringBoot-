@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider, Routes, Route, Outlet } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -50,6 +50,237 @@ import CreateProposal from './components/proposals/CreateProposal';
 import ProposalDetails from './pages/ProposalDetails';
 import EscrowPayment from './components/payments/EscrowPayment';
 
+// Layout component to wrap routes with Header and Footer
+function RootLayout() {
+  return (
+    <div className="App" style={{ 
+      minHeight: '100vh', 
+      display: 'flex', 
+      flexDirection: 'column',
+    }}>
+      <Header />
+      <main style={{ flex: 1, padding: '20px' }}>
+        <Outlet />
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
+// Router configuration with future flags enabled
+const router = createBrowserRouter(
+  [
+    {
+      path: '/',
+      element: <RootLayout />,
+      children: [
+        // Public Routes
+        { path: '/login', element: <Login /> },
+        { path: '/register', element: <Register /> },
+        { path: '/forgot-password', element: <ForgotPassword /> },
+        { path: '/connection-test', element: <ConnectionTest /> },
+        
+        // Protected Routes
+        { 
+          path: '/', 
+          element: (
+            <ProtectedRoute>
+              <Dashboard />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/admin', 
+          element: (
+            <ProtectedRoute allowedRoles={['ADMIN']}>
+              <AdminDashboard />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/client', 
+          element: (
+            <ProtectedRoute allowedRoles={['CLIENT']}>
+              <ClientDashboard />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/my-proposals', 
+          element: (
+            <ProtectedRoute>
+              <MyProposalsPage />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/proposals/:proposalId', 
+          element: (
+            <ProtectedRoute>
+              <ProposalDetails />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/freelancer', 
+          element: (
+            <ProtectedRoute allowedRoles={['FREELANCER']}>
+              <FreelancerDashboard />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/freelancer/proposals', 
+          element: (
+            <ProtectedRoute allowedRoles={['FREELANCER']}>
+              <MyProposalsPage />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/jobs', 
+          element: (
+            <ProtectedRoute>
+              <JobsPage />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/jobs/create', 
+          element: (
+            <ProtectedRoute allowedRoles={['CLIENT']}>
+              <CreateJob />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/jobs/:id', 
+          element: (
+            <ProtectedRoute>
+              <JobDetails />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/contracts/:id/fund', 
+          element: (
+            <ProtectedRoute>
+              <FundEscrow />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/contracts/:id/complete', 
+          element: (
+            <ProtectedRoute>
+              <CompleteContract />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/contracts', 
+          element: (
+            <ProtectedRoute>
+              <ContractsPage />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/jobs/:jobId/propose', 
+          element: (
+            <ProtectedRoute allowedRoles={['FREELANCER']}>
+              <CreateProposal />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/proposals/:proposalId/create-contract', 
+          element: (
+            <ProtectedRoute allowedRoles={['CLIENT']}>
+              <CreateContract />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/contracts/:contractId/fund-escrow', 
+          element: (
+            <ProtectedRoute allowedRoles={['CLIENT']}>
+              <EscrowPayment />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/contracts/:id', 
+          element: (
+            <ProtectedRoute>
+              <ContractDetails />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/profile', 
+          element: (
+            <ProtectedRoute>
+              <ProfilePage />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/settings', 
+          element: (
+            <ProtectedRoute>
+              <SettingsPage />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/portfolio', 
+          element: (
+            <ProtectedRoute>
+              <PortfolioPage />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/freelancers', 
+          element: (
+            <ProtectedRoute>
+              <FreelancersPage />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/help', 
+          element: (
+            <ProtectedRoute>
+              <HelpPage />
+            </ProtectedRoute>
+          ) 
+        },
+        { path: '/terms', element: <TermsPage /> },
+        { path: '/privacy', element: <PrivacyPage /> },
+        
+        // 404 Route
+        { 
+          path: '*', 
+          element: (
+            <div style={{ textAlign: 'center', padding: '50px' }}>
+              <h1>404 - Page Not Found</h1>
+              <p>The page you are looking for does not exist.</p>
+            </div>
+          ) 
+        },
+      ],
+    },
+  ],
+  {
+    future: {
+      v7_startTransition: true,
+      v7_relativeSplatPath: true,
+    },
+  }
+);
+
 function App() {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -66,175 +297,11 @@ function App() {
       <ThemeProvider>
         <NotificationProvider>
           <QueryClientProvider client={queryClient}>
-            <Router>
-              <div className="App" style={{ 
-                minHeight: '100vh', 
-                display: 'flex', 
-                flexDirection: 'column',
-              }}>
-                <Header />
-                <main style={{ flex: 1, padding: '20px' }}>
-                  <Routes>
-                  {/* Public Routes */}
-                  <Route path="/login" element={<Login />} />
-                  <Route path="/register" element={<Register />} />
-                  <Route path="/forgot-password" element={<ForgotPassword />} />
-                  <Route path="/connection-test" element={<ConnectionTest />} />
-                  
-                  {/* Protected Routes */}
-                  <Route path="/" element={
-                    <ProtectedRoute>
-                      <Dashboard />
-                    </ProtectedRoute>
-                  } />
-                  
-                  <Route path="/admin" element={
-                    <ProtectedRoute allowedRoles={['ADMIN']}>
-                      <AdminDashboard />
-                    </ProtectedRoute>
-                  } />
-                  
-                  <Route path="/client" element={
-                    <ProtectedRoute allowedRoles={['CLIENT']}>
-                      <ClientDashboard />
-                    </ProtectedRoute>
-                  } />
-
-                  <Route path="/my-proposals" element={
-                    <ProtectedRoute>
-                      <MyProposalsPage />
-                    </ProtectedRoute>
-                  } />
-
-                  <Route path="/proposals/:proposalId" element={
-                    <ProtectedRoute>
-                      <ProposalDetails />
-                    </ProtectedRoute>
-                  } />
-                  
-                  
-                  <Route path="/freelancer" element={
-                    <ProtectedRoute allowedRoles={['FREELANCER']}>
-                      <FreelancerDashboard />
-                    </ProtectedRoute>
-                  } />
-                  
-                  <Route path="/jobs" element={
-                    <ProtectedRoute>
-                      <JobsPage />
-                    </ProtectedRoute>
-                  } />
-                  
-                  <Route path="/jobs/create" element={
-                    <ProtectedRoute allowedRoles={['CLIENT']}>
-                      <CreateJob />
-                    </ProtectedRoute>
-                  } />
-                  
-                  <Route path="/jobs/:id" element={
-                    <ProtectedRoute>
-                      <JobDetails />
-                    </ProtectedRoute>
-                  } />
-
-                   <Route path="/contracts/:id/fund" element={
-                      <ProtectedRoute>
-                        <FundEscrow />
-                      </ProtectedRoute>
-                    } />
-                  <Route path="/contracts/:id/complete" element={
-                    <ProtectedRoute>
-                      <CompleteContract />
-                    </ProtectedRoute>
-                  } />
-
-                  <Route path="/contracts" element={
-                    <ProtectedRoute>
-                      <ContractList />
-                    </ProtectedRoute>
-                  } />
-                  
-                  {/* NEW ROUTES - ADD THESE */}
-                  <Route path="/jobs/:jobId/propose" element={
-                    <ProtectedRoute allowedRoles={['FREELANCER']}>
-                      <CreateProposal />
-                    </ProtectedRoute>
-                  } />
-                  
-                  <Route path="/proposals/:proposalId/create-contract" element={
-                    <ProtectedRoute allowedRoles={['CLIENT']}>
-                      <CreateContract />
-                    </ProtectedRoute>
-                  } />
-                  
-                  <Route path="/contracts/:contractId/fund-escrow" element={
-                    <ProtectedRoute allowedRoles={['CLIENT']}>
-                      <EscrowPayment />
-                    </ProtectedRoute>
-                  } />
-                  
-                  {/* Fixed: Removed duplicate contracts route */}
-                  <Route path="/contracts" element={
-                    <ProtectedRoute>
-                      <ContractsPage />
-                    </ProtectedRoute>
-                  } />
-                  
-                  <Route path="/contracts/:id" element={
-                    <ProtectedRoute>
-                      <ContractDetails />
-                    </ProtectedRoute>
-                  } />
-                  
-                  <Route path="/profile" element={
-                    <ProtectedRoute>
-                      <ProfilePage />
-                    </ProtectedRoute>
-                  } />
-
-                  <Route path="/settings" element={
-                    <ProtectedRoute>
-                      <SettingsPage />
-                    </ProtectedRoute>
-                  } />
-
-                  <Route path="/portfolio" element={
-                    <ProtectedRoute>
-                      <PortfolioPage />
-                    </ProtectedRoute>
-                  } />
-
-                  <Route path="/freelancers" element={
-                    <ProtectedRoute>
-                      <FreelancersPage />
-                    </ProtectedRoute>
-                  } />
-
-                  <Route path="/help" element={
-                    <ProtectedRoute>
-                      <HelpPage />
-                    </ProtectedRoute>
-                  } />
-
-                  <Route path="/terms" element={<TermsPage />} />
-                  <Route path="/privacy" element={<PrivacyPage />} />
-                  
-                  {/* 404 Route */}
-                  <Route path="*" element={
-                    <div style={{ textAlign: 'center', padding: '50px' }}>
-                      <h1>404 - Page Not Found</h1>
-                      <p>The page you are looking for does not exist.</p>
-                    </div>
-                  } />
-                </Routes>
-              </main>
-              <Footer />
-            </div>
-          </Router>
-        </QueryClientProvider>
-      </NotificationProvider>
-    </ThemeProvider>
-  </Provider>
+            <RouterProvider router={router} />
+          </QueryClientProvider>
+        </NotificationProvider>
+      </ThemeProvider>
+    </Provider>
   );
 }
 

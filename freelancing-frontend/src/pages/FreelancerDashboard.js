@@ -1,21 +1,21 @@
 /* eslint-disable no-unused-vars */
+// src/pages/dashboard/FreelancerDashboard.js
 import React, { useState, useEffect } from 'react';
 import {
   Container,
   Grid,
-  Paper,
   Typography,
   Box,
   Button,
-  CircularProgress,
   Card,
   CardContent,
   Chip,
   Avatar,
-  LinearProgress,
   IconButton,
   Tooltip,
   Skeleton,
+  LinearProgress,
+  Paper,
 } from '@mui/material';
 import {
   Work,
@@ -28,16 +28,334 @@ import {
   FilterList,
   ArrowForward,
   Schedule,
-  // eslint-disable-next-line no-unused-vars
-  PersonOutline,
   CheckCircle,
   Pending,
   Visibility,
+  PersonOutline,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { jobAPI } from '../api/jobAPI';
 import { proposalAPI } from '../api/proposalAPI';
 import { contractAPI } from '../api/contractAPI';
+
+// Dark theme constants (matching the design system)
+const DARK = {
+  bg: '#0A0A0F',
+  paper: '#111118',
+  surface: '#16161F',
+  border: 'rgba(148,163,184,0.08)',
+  text: '#F1F5F9',
+  muted: '#475569',
+  subtle: '#94A3B8',
+};
+
+// Animation variants
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: { opacity: 1, transition: { staggerChildren: 0.08 } }
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 20 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } }
+};
+
+// Proposal status mapping
+const proposalStatusMap = {
+  PENDING: { 
+    color: '#FCD34D', 
+    bg: 'rgba(252,211,77,0.1)', 
+    icon: <Pending sx={{ fontSize: 14 }} />, 
+    label: 'Pending Review' 
+  },
+  ACCEPTED: { 
+    color: '#6EE7B7', 
+    bg: 'rgba(110,231,183,0.1)', 
+    icon: <CheckCircle sx={{ fontSize: 14 }} />, 
+    label: 'Accepted' 
+  },
+  REJECTED: { 
+    color: '#F87171', 
+    bg: 'rgba(248,113,113,0.1)', 
+    icon: <CheckCircle sx={{ fontSize: 14 }} />, 
+    label: 'Rejected' 
+  },
+  UNDER_REVIEW: { 
+    color: '#818CF8', 
+    bg: 'rgba(129,140,248,0.1)', 
+    icon: <Visibility sx={{ fontSize: 14 }} />, 
+    label: 'Under Review' 
+  },
+  SHORTLISTED: { 
+    color: '#10b981', 
+    bg: 'rgba(16,185,129,0.1)', 
+    icon: <CheckCircle sx={{ fontSize: 14 }} />, 
+    label: 'Shortlisted' 
+  },
+  VIEWED: { 
+    color: '#3b82f6', 
+    bg: 'rgba(59,130,246,0.1)', 
+    icon: <Visibility sx={{ fontSize: 14 }} />, 
+    label: 'Viewed' 
+  },
+};
+
+// Stat Card Component
+const StatCard = ({ icon, value, label, color, trend, trendValue }) => (
+  <motion.div variants={itemVariants}>
+    <Paper
+      elevation={0}
+      sx={{
+        p: 3,
+        height: '100%',
+        background: DARK.paper,
+        border: `1px solid ${DARK.border}`,
+        borderRadius: '16px',
+        position: 'relative',
+        overflow: 'hidden',
+        transition: 'all 0.3s ease',
+        '&:hover': {
+          transform: 'translateY(-4px)',
+          borderColor: `${color}40`,
+          boxShadow: `0 20px 40px rgba(0,0,0,0.4)`,
+        },
+      }}
+    >
+      <Box sx={{ 
+        position: 'absolute', 
+        top: 0, 
+        right: 0, 
+        width: 120, 
+        height: 120, 
+        background: `radial-gradient(circle at top right, ${color}15 0%, transparent 70%)` 
+      }} />
+      
+      <Box sx={{ position: 'relative', zIndex: 1 }}>
+        <Box sx={{ 
+          width: 42, 
+          height: 42, 
+          borderRadius: '10px', 
+          background: `${color}15`, 
+          border: `1px solid ${color}30`, 
+          display: 'flex', 
+          alignItems: 'center', 
+          justifyContent: 'center', 
+          color, 
+          mb: 2 
+        }}>
+          {React.cloneElement(icon, { sx: { fontSize: 20 } })}
+        </Box>
+        
+        <Typography sx={{ 
+          fontFamily: '"Sora", sans-serif', 
+          fontWeight: 800, 
+          fontSize: '1.8rem', 
+          color: DARK.text, 
+          letterSpacing: '-0.03em' 
+        }}>
+          {value}
+        </Typography>
+        
+        <Typography sx={{ 
+          color: DARK.subtle, 
+          fontSize: '0.82rem', 
+          fontWeight: 600, 
+          mt: 0.25 
+        }}>
+          {label}
+        </Typography>
+      </Box>
+      
+      {trend && (
+        <Chip
+          label={`${trendValue > 0 ? '+' : ''}${trendValue}%`}
+          size="small"
+          sx={{
+            position: 'absolute',
+            top: 12,
+            right: 12,
+            background: trendValue > 0 ? 'rgba(110,231,183,0.1)' : 'rgba(248,113,113,0.1)',
+            color: trendValue > 0 ? '#6EE7B7' : '#F87171',
+            fontWeight: 700,
+            fontSize: '0.65rem',
+            height: 20,
+          }} 
+        />
+      )}
+    </Paper>
+  </motion.div>
+);
+
+// Job Card Component
+const JobCard = ({ job, navigate }) => {
+  // Process skills
+  const skills = job.skillsRequired 
+    ? (typeof job.skillsRequired === 'string' 
+      ? job.skillsRequired.split(',').map(s => s.trim()).filter(Boolean)
+      : job.skillsRequired)
+    : job.skills || [];
+
+  return (
+    <motion.div whileHover={{ x: 4 }} transition={{ duration: 0.2 }}>
+      <Paper
+        elevation={0}
+        onClick={() => navigate(`/jobs/${job.id}`)}
+        sx={{ 
+          p: 2.5, 
+          borderRadius: '12px', 
+          background: DARK.surface, 
+          border: `1px solid ${DARK.border}`, 
+          mb: 2, 
+          cursor: 'pointer', 
+          transition: 'all 0.25s ease', 
+          '&:hover': { 
+            borderColor: 'rgba(129,140,248,0.3)', 
+            background: 'rgba(22,22,31,0.8)' 
+          } 
+        }}
+      >
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1.5 }}>
+          <Box sx={{ flex: 1, pr: 2 }}>
+            <Typography sx={{ 
+              fontFamily: '"Sora", sans-serif', 
+              fontWeight: 700, 
+              color: DARK.text, 
+              fontSize: '0.95rem', 
+              mb: 1 
+            }}>
+              {job.title}
+            </Typography>
+            
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Avatar sx={{ width: 20, height: 20, bgcolor: '#818CF8', fontSize: '0.65rem' }}>
+                {(job.client?.name || job.clientName || 'C')[0]}
+              </Avatar>
+              <Typography sx={{ color: DARK.muted, fontSize: '0.78rem' }}>
+                {job.client?.name || job.clientName || 'Client'} • Posted {new Date(job.createdAt).toLocaleDateString()}
+              </Typography>
+            </Box>
+          </Box>
+          
+          <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
+            <Typography sx={{ 
+              fontFamily: '"Sora", sans-serif', 
+              fontWeight: 800, 
+              color: '#6EE7B7', 
+              fontSize: '1.1rem' 
+            }}>
+              ${(job.budget || 0).toLocaleString()}
+            </Typography>
+            <Chip 
+              label={job.type || 'Fixed'} 
+              size="small" 
+              sx={{ 
+                background: 'rgba(129,140,248,0.1)', 
+                color: '#818CF8', 
+                fontWeight: 600, 
+                fontSize: '0.65rem', 
+                height: 20, 
+                mt: 0.5 
+              }} 
+            />
+          </Box>
+        </Box>
+
+        <Typography sx={{ 
+          color: DARK.muted, 
+          fontSize: '0.82rem', 
+          mb: 1.5, 
+          display: '-webkit-box', 
+          WebkitLineClamp: 2, 
+          WebkitBoxOrient: 'vertical', 
+          overflow: 'hidden' 
+        }}>
+          {job.description || 'No description provided'}
+        </Typography>
+
+        {/* Skills */}
+        {skills.length > 0 && (
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }}>
+            {skills.slice(0, 3).map(skill => (
+              <Chip 
+                key={skill} 
+                label={skill} 
+                size="small" 
+                sx={{ 
+                  background: 'rgba(110,231,183,0.08)', 
+                  color: '#6EE7B7', 
+                  fontWeight: 600, 
+                  fontSize: '0.65rem', 
+                  height: 20 
+                }} 
+              />
+            ))}
+            {skills.length > 3 && (
+              <Chip 
+                label={`+${skills.length - 3}`} 
+                size="small" 
+                sx={{ 
+                  background: 'rgba(148,163,184,0.08)', 
+                  color: DARK.subtle, 
+                  fontWeight: 600, 
+                  fontSize: '0.65rem', 
+                  height: 20 
+                }} 
+              />
+            )}
+          </Box>
+        )}
+
+        <Box sx={{ 
+          display: 'flex', 
+          justifyContent: 'space-between', 
+          alignItems: 'center', 
+          mt: 2, 
+          pt: 2, 
+          borderTop: `1px solid ${DARK.border}` 
+        }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+              <Schedule sx={{ fontSize: 12, color: DARK.muted }} />
+              <Typography sx={{ color: DARK.muted, fontSize: '0.72rem' }}>
+                {job.estimatedDuration || 'N/A'} days
+              </Typography>
+            </Box>
+            
+            {job.proposalCount > 0 && (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                <Description sx={{ fontSize: 12, color: DARK.muted }} />
+                <Typography sx={{ color: DARK.muted, fontSize: '0.72rem' }}>
+                  {job.proposalCount} proposals
+                </Typography>
+              </Box>
+            )}
+          </Box>
+          
+          <Button 
+            size="small" 
+            endIcon={<ArrowForward sx={{ fontSize: 14 }} />}
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/jobs/${job.id}/apply`);
+            }}
+            sx={{ 
+              color: '#818CF8', 
+              fontWeight: 700, 
+              textTransform: 'none', 
+              fontSize: '0.78rem', 
+              p: 0, 
+              minWidth: 0, 
+              '&:hover': { background: 'transparent' } 
+            }}
+          >
+            Apply Now
+          </Button>
+        </Box>
+      </Paper>
+    </motion.div>
+  );
+};
 
 const FreelancerDashboard = () => {
   const navigate = useNavigate();
@@ -53,7 +371,6 @@ const FreelancerDashboard = () => {
   const [recommendedJobs, setRecommendedJobs] = useState([]);
   const [activeProposals, setActiveProposals] = useState([]);
   const [user, setUser] = useState(null);
-  // eslint-disable-next-line no-unused-vars
   const [contracts, setContracts] = useState([]);
 
   useEffect(() => {
@@ -93,8 +410,14 @@ const FreelancerDashboard = () => {
       const recommended = allJobs.slice(0, 3);
       
       // Calculate real stats
-      const activeContractsCount = myContracts.filter(c => c.status === 'ACTIVE' || c.status === 'IN_PROGRESS').length;
-      const pendingProposalsCount = myProposals.filter(p => p.status === 'PENDING').length;
+      const activeContractsCount = myContracts.filter(c => 
+        c.status === 'ACTIVE' || c.status === 'IN_PROGRESS'
+      ).length;
+      
+      const pendingProposalsCount = myProposals.filter(p => 
+        p.status === 'PENDING' || p.status === 'UNDER_REVIEW'
+      ).length;
+      
       const totalEarnings = myContracts
         .filter(c => c.status === 'COMPLETED')
         .reduce((sum, c) => sum + (c.freelancerEarnings || c.totalAmount || 0), 0);
@@ -113,7 +436,7 @@ const FreelancerDashboard = () => {
       // Set active proposals from API
       setActiveProposals(myProposals.slice(0, 3).map(p => ({
         id: p.id,
-        job: p.jobTitle || 'Job',
+        job: p.jobTitle || 'Untitled Job',
         status: p.status || 'PENDING',
         sent: p.submittedAt ? new Date(p.submittedAt).toLocaleDateString() : 'Recently',
         bid: p.proposedPrice || 0
@@ -124,490 +447,579 @@ const FreelancerDashboard = () => {
       setLoading(false);
     }
   };
-  function StatCard({ icon, value, label, color, trend, trendValue }) {
-      return (
-        <Paper
-          sx={{
-            p: 3,
-            height: '100%',
-            background: `linear-gradient(135deg, ${color}15 0%, ${color}05 100%)`,
-            border: `1px solid ${color}30`,
-            borderRadius: 3,
-            position: 'relative',
-            overflow: 'hidden',
-            transition: 'all 0.3s ease',
-            '&:hover': {
-              transform: 'translateY(-8px)',
-              boxShadow: '0 12px 24px rgba(0,0,0,0.1)',
-            },
-          }}
-        >
-          <Box sx={{ position: 'absolute', top: -20, right: -20, opacity: 0.1, fontSize: 80 }}>
-            {icon}
-          </Box>
-          <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-            <Box>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-                {React.cloneElement(icon, { sx: { fontSize: 32, color } })}
-              </Box>
-              <Typography variant="h3" sx={{ fontWeight: 700, mb: 0.5 }}>
-                {value}
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
-                {label}
-              </Typography>
-            </Box>
-            {trend && (
-              <Chip
-                label={`${trendValue > 0 ? '+' : ''}${trendValue}%`}
-                size="small"
-                sx={{
-                  background: trendValue > 0 ? '#10b98120' : '#ef444420',
-                  color: trendValue > 0 ? '#10b981' : '#ef4444',
-                  fontWeight: 600,
-                }} />
-            )}
-          </Box>
-        </Paper>
-      );
-    }
-
-  const JobCard = ({ job }) => (
-    <Card
-      sx={{
-        cursor: 'pointer',
-        borderRadius: 3,
-        border: '1px solid #e5e7eb',
-        mb: 2,
-        transition: 'all 0.3s ease',
-        '&:hover': {
-          boxShadow: '0 20px 40px rgba(0,0,0,0.08)',
-          borderColor: '#6366f1',
-          transform: 'translateX(4px)',
-        },
-      }}
-    >
-      <CardContent sx={{ p: 3 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
-          <Box sx={{ flex: 1 }}>
-            <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>
-              {job.title}
-            </Typography>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-              <Avatar sx={{ width: 24, height: 24, bgcolor: '#6366f1', fontSize: '0.75rem' }}>
-                {(job.client?.name || 'Client')[0]}
-              </Avatar>
-              <Typography variant="body2" color="text.secondary">
-                Posted {new Date(job.createdAt).toLocaleDateString()}
-              </Typography>
-            </Box>
-          </Box>
-          <Box sx={{ textAlign: 'right' }}>
-            <Typography variant="h5" sx={{ fontWeight: 700, color: '#6366f1' }}>
-              ${job.budget?.toLocaleString() || '0'}
-            </Typography>
-            <Chip
-              label={job.type}
-              size="small"
-              sx={{ mt: 0.5, bgcolor: '#6366f120', color: '#6366f1', fontWeight: 600 }}
-            />
-          </Box>
-        </Box>
-
-        <Typography
-          variant="body2"
-          color="text.secondary"
-          sx={{
-            mb: 2,
-            display: '-webkit-box',
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: 'vertical',
-            overflow: 'hidden',
-          }}
-        >
-          {job.description}
-        </Typography>
-
-        <Box sx={{ display: 'flex', gap: 1, mb: 2, flexWrap: 'wrap' }}>
-          {job.skillsRequired?.split(',').slice(0, 3).map((skill, idx) => (
-            <Chip
-              key={idx}
-              label={skill.trim()}
-              size="small"
-              sx={{
-                bgcolor: '#f3f4f6',
-                fontWeight: 500,
-                fontSize: '0.75rem',
-              }}
-            />
-          )) || <Chip label="No skills listed" size="small" sx={{ bgcolor: '#f3f4f6' }} />}
-        </Box>
-
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Box sx={{ display: 'flex', gap: 2 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-              <Schedule sx={{ fontSize: 16, color: 'text.secondary' }} />
-              <Typography variant="caption" color="text.secondary">
-                {job.estimatedDuration || 'N/A'} days
-              </Typography>
-            </Box>
-          </Box>
-          <Box sx={{ display: 'flex', gap: 1 }}>
-            <Button
-              variant="outlined"
-              size="small"
-              onClick={() => navigate(`/jobs/${job.id}`)}
-            >
-              View Details
-            </Button>
-            <Button
-              variant="contained"
-              size="small"
-              onClick={() => handlePropose(job.id)}
-              sx={{
-                background: 'linear-gradient(45deg, #6366f1, #8b5cf6)',
-              }}
-            >
-              Propose
-            </Button>
-          </Box>
-        </Box>
-      </CardContent>
-    </Card>
-  );
-  const ProposalStatusChip = ({ status }) => {
-    const config = {
-      PENDING: { icon: <Pending sx={{ fontSize: 12 }} />, color: '#f59e0b', bg: '#f59e0b15', label: 'Pending Review' },
-      VIEWED: { icon: <Visibility sx={{ fontSize: 12 }} />, color: '#3b82f6', bg: '#3b82f615', label: 'Viewed' },
-      SHORTLISTED: { icon: <CheckCircle sx={{ fontSize: 12 }} />, color: '#10b981', bg: '#10b98115', label: 'Shortlisted' },
-    };
-    const { icon, color, bg, label } = config[status] || config.PENDING;
-    return (
-      <Chip
-        icon={icon}
-        label={label}
-        size="small"
-        sx={{ bgcolor: bg, color, fontWeight: 600 }}
-      />
-    );
-  };
-
-  const handlePropose = (jobId) => {
-    navigate(`/jobs/${jobId}/propose`);
-  };
 
   if (loading) {
     return (
-      <Box sx={{ bgcolor: '#f9fafb', minHeight: '100vh', py: 4 }}>
+      <Box sx={{ background: DARK.bg, minHeight: '100vh', py: 4 }}>
+        <style>{`@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap');`}</style>
         <Container maxWidth="lg">
           {/* Header Skeleton */}
-          <Box sx={{ mb: 4 }}>
-            <Skeleton width="40%" height={40} sx={{ mb: 1 }} />
-            <Skeleton width="60%" height={24} />
-          </Box>
-
+          <Skeleton variant="text" width="40%" height={48} sx={{ bgcolor: DARK.paper, borderRadius: 2, mb: 1 }} />
+          <Skeleton variant="text" width="60%" height={24} sx={{ bgcolor: DARK.paper, borderRadius: 2, mb: 4 }} />
+          
           {/* Stats Skeleton */}
           <Grid container spacing={3} sx={{ mb: 4 }}>
-            {[1, 2, 3, 4, 5, 6].map(i => (
-              <Grid item xs={12} sm={6} md={4} lg={2} key={i}>
-                <Skeleton
-                  variant="rectangular"
-                  height={120}
-                  sx={{ borderRadius: 3 }}
-                />
+            {[1, 2, 3, 4].map(i => (
+              <Grid item xs={12} sm={6} md={3} key={i}>
+                <Skeleton variant="rectangular" height={140} sx={{ bgcolor: DARK.paper, borderRadius: '16px' }} />
               </Grid>
             ))}
           </Grid>
-
-          {/* Recommended Jobs Skeleton */}
-          <Box sx={{ mb: 4 }}>
-            <Skeleton width="25%" height={32} sx={{ mb: 2 }} />
-            <Grid container spacing={2}>
-              {[1, 2, 3].map(i => (
-                <Grid item xs={12} md={6} lg={4} key={i}>
-                  <Skeleton
-                    variant="rectangular"
-                    height={220}
-                    sx={{ borderRadius: 2 }}
-                  />
-                </Grid>
-              ))}
+          
+          {/* Performance Skeleton */}
+          <Skeleton variant="rectangular" height={100} sx={{ bgcolor: DARK.paper, borderRadius: '20px', mb: 3 }} />
+          
+          {/* Main Content Skeleton */}
+          <Grid container spacing={3}>
+            <Grid item xs={12} lg={8}>
+              <Skeleton variant="rectangular" height={500} sx={{ bgcolor: DARK.paper, borderRadius: '20px' }} />
             </Grid>
-          </Box>
-
-          {/* Active Proposals Skeleton */}
-          <Box>
-            <Skeleton width="25%" height={32} sx={{ mb: 2 }} />
-            {[1, 2].map(i => (
-              <Skeleton
-                key={i}
-                variant="rectangular"
-                height={100}
-                sx={{ borderRadius: 2, mb: 2 }}
-              />
-            ))}
-          </Box>
+            <Grid item xs={12} lg={4}>
+              <Skeleton variant="rectangular" height={300} sx={{ bgcolor: DARK.paper, borderRadius: '20px', mb: 3 }} />
+              <Skeleton variant="rectangular" height={200} sx={{ bgcolor: DARK.paper, borderRadius: '20px' }} />
+            </Grid>
+          </Grid>
         </Container>
       </Box>
     );
   }
 
   return (
-    <Box sx={{ bgcolor: '#f9fafb', minHeight: '100vh', py: 4 }}>
-      <Container maxWidth="lg">
-        {/* Header */}
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 4, alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
-          <Box>
-            <Typography variant="h4" sx={{ fontWeight: 700, mb: 0.5 }}>
-              Welcome back, {user?.name || 'Freelancer'}! 👋
-            </Typography>
-            <Typography variant="body1" color="text.secondary">
-              Here's what's happening with your work today
-            </Typography>
-          </Box>
-          <Box sx={{ display: 'flex', gap: 1 }}>
-            <Tooltip title="Notifications">
-              <IconButton
-                sx={{
-                  bgcolor: 'white',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-                  '&:hover': { bgcolor: '#f9fafb' },
-                }}
-              >
-                <Notifications />
-              </IconButton>
-            </Tooltip>
-            <Button
-              variant="contained"
-              startIcon={<Search />}
-              onClick={() => navigate('/jobs')}
-              sx={{
-                background: 'linear-gradient(45deg, #6366f1, #8b5cf6)',
-                textTransform: 'none',
-                fontWeight: 600,
-                px: 3,
-                borderRadius: 3,
-                boxShadow: '0 4px 12px rgba(99,102,241,0.3)',
-                '&:hover': {
-                  background: 'linear-gradient(45deg, #4f46e5, #7c3aed)',
-                },
+    <Box sx={{ 
+      background: DARK.bg, 
+      minHeight: '100vh', 
+      py: 4,
+      position: 'relative',
+      overflow: 'hidden',
+    }}>
+      {/* Background Gradient Elements */}
+      <Box sx={{ 
+        position: 'absolute', 
+        top: '-20%', 
+        right: '-10%', 
+        width: 600, 
+        height: 600, 
+        borderRadius: '50%', 
+        background: 'radial-gradient(circle, rgba(110,231,183,0.05) 0%, transparent 70%)', 
+        pointerEvents: 'none' 
+      }} />
+      <Box sx={{ 
+        position: 'absolute', 
+        bottom: '-20%', 
+        left: '-10%', 
+        width: 500, 
+        height: 500, 
+        borderRadius: '50%', 
+        background: 'radial-gradient(circle, rgba(129,140,248,0.05) 0%, transparent 70%)', 
+        pointerEvents: 'none' 
+      }} />
+
+      {/* Google Fonts Import */}
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap');
+      `}</style>
+
+      <Container maxWidth="lg" sx={{ position: 'relative', zIndex: 1 }}>
+        <motion.div 
+          variants={containerVariants} 
+          initial="hidden" 
+          animate="visible"
+        >
+          {/* Header */}
+          <motion.div variants={itemVariants}>
+            <Box sx={{ 
+              display: 'flex', 
+              justifyContent: 'space-between', 
+              mb: 5, 
+              alignItems: 'center', 
+              flexWrap: 'wrap', 
+              gap: 2 
+            }}>
+              <Box>
+                <Typography sx={{ 
+                  fontFamily: '"Sora", sans-serif', 
+                  fontWeight: 800, 
+                  fontSize: { xs: '1.6rem', md: '2rem' }, 
+                  color: DARK.text, 
+                  letterSpacing: '-0.03em', 
+                  mb: 0.5 
+                }}>
+                  Welcome back, {user?.name?.split(' ')[0] || 'Freelancer'}! 👋
+                </Typography>
+                <Typography sx={{ color: DARK.muted, fontSize: '0.95rem' }}>
+                  Here's what's happening with your work today
+                </Typography>
+              </Box>
+              
+              <Box sx={{ display: 'flex', gap: 1 }}>
+                <Tooltip title="Notifications" arrow>
+                  <IconButton
+                    sx={{
+                      background: DARK.paper,
+                      border: `1px solid ${DARK.border}`,
+                      borderRadius: '10px',
+                      '&:hover': { 
+                        borderColor: 'rgba(110,231,183,0.3)',
+                        background: DARK.surface,
+                      },
+                    }}
+                  >
+                    <Notifications sx={{ color: DARK.subtle, fontSize: 20 }} />
+                  </IconButton>
+                </Tooltip>
+                
+                <Button 
+                  variant="contained" 
+                  startIcon={<Search />} 
+                  onClick={() => navigate('/jobs')}
+                  sx={{ 
+                    py: 1.5, 
+                    px: 3, 
+                    fontFamily: '"Sora", sans-serif', 
+                    fontWeight: 700, 
+                    borderRadius: '12px', 
+                    background: 'linear-gradient(135deg, #818CF8, #6366F1)', 
+                    color: '#fff', 
+                    boxShadow: '0 0 30px rgba(129,140,248,0.25)', 
+                    '&:hover': { 
+                      boxShadow: '0 0 40px rgba(129,140,248,0.4)',
+                      transform: 'translateY(-2px)',
+                    },
+                    textTransform: 'none',
+                  }}
+                >
+                  Find Jobs
+                </Button>
+              </Box>
+            </Box>
+          </motion.div>
+
+          {/* Stats Grid */}
+          <Grid container spacing={3} sx={{ mb: 4 }}>
+            <Grid item xs={12} sm={6} md={3}>
+              <StatCard
+                icon={<Work />}
+                value={stats.activeContracts}
+                label="Active Contracts"
+                color="#6EE7B7"
+                trend
+                trendValue={12}
+              />
+            </Grid>
+            <Grid item xs={12} sm={6} md={3}>
+              <StatCard
+                icon={<Description />}
+                value={stats.pendingProposals}
+                label="Pending Proposals"
+                color="#818CF8"
+                trend
+                trendValue={8}
+              />
+            </Grid>
+            <Grid item xs={12} sm={6} md={3}>
+              <StatCard
+                icon={<AttachMoney />}
+                value={`$${stats.totalEarnings.toLocaleString()}`}
+                label="Total Earnings"
+                color="#FCD34D"
+                trend
+                trendValue={23}
+              />
+            </Grid>
+            <Grid item xs={12} sm={6} md={3}>
+              <StatCard
+                icon={<Star />}
+                value={stats.rating}
+                label="Client Rating"
+                color="#F87171"
+              />
+            </Grid>
+          </Grid>
+
+          {/* Profile Performance */}
+          <motion.div variants={itemVariants}>
+            <Paper
+              elevation={0}
+              sx={{ 
+                background: DARK.paper, 
+                border: `1px solid ${DARK.border}`, 
+                borderRadius: '20px', 
+                p: 3, 
+                mb: 3, 
+                display: 'flex', 
+                gap: 4, 
+                flexWrap: 'wrap', 
+                alignItems: 'center' 
               }}
             >
-              Find Jobs
-            </Button>
-          </Box>
-        </Box>
-
-        {/* Stats Grid */}
-        <Grid container spacing={3} sx={{ mb: 4 }}>
-          <Grid item xs={12} sm={6} md={3}>
-            <StatCard
-              icon={<Work />}
-              value={stats.activeContracts}
-              label="Active Contracts"
-              color="#6366f1"
-              trend
-              trendValue={12}
-            />
-          </Grid>
-          <Grid item xs={12} sm={6} md={3}>
-            <StatCard
-              icon={<Description />}
-              value={stats.pendingProposals}
-              label="Pending Proposals"
-              color="#8b5cf6"
-            />
-          </Grid>
-          <Grid item xs={12} sm={6} md={3}>
-            <StatCard
-              icon={<AttachMoney />}
-              value={`$${stats.totalEarnings.toLocaleString()}`}
-              label="Total Earnings"
-              color="#10b981"
-              trend
-              trendValue={23}
-            />
-          </Grid>
-          <Grid item xs={12} sm={6} md={3}>
-            <StatCard
-              icon={<Star />}
-              value={stats.rating}
-              label="Client Rating"
-              color="#f59e0b"
-            />
-          </Grid>
-        </Grid>
-
-        <Grid container spacing={3}>
-          {/* Recommended Jobs */}
-    <Grid item xs={12} lg={8}>
-      <Paper
-        sx={{
-          p: 3,
-          borderRadius: 3,
-          border: '1px solid #e5e7eb',
-        }}
-      >
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-          <Box>
-            <Typography variant="h6" sx={{ fontWeight: 600 }}>
-              Recommended Jobs For You
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Based on your skills and preferences
-            </Typography>
-          </Box>
-          <Button
-            variant="outlined"
-            startIcon={<FilterList />}
-            onClick={() => navigate('/jobs')}
-          >
-            Filter
-          </Button>
-        </Box>
-
-        {recommendedJobs.length === 0 ? (
-          <Box sx={{ textAlign: 'center', py: 6 }}>
-            <Typography variant="h6" color="text.secondary" gutterBottom>
-              No jobs available at the moment
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Check back later for new job postings
-            </Typography>
-          </Box>
-        ) : (
-          <>
-            {recommendedJobs.map((job) => (
-              <JobCard key={job.id} job={job} />
-            ))}
-          </>
-        )}
-
-        <Button
-          fullWidth
-          variant="outlined"
-          onClick={() => navigate('/jobs')}
-          sx={{
-            mt: 2,
-            borderRadius: 3,
-            borderColor: '#e5e7eb',
-            color: 'text.primary',
-            textTransform: 'none',
-            fontWeight: 600,
-            '&:hover': { borderColor: '#6366f1', bgcolor: '#6366f105' },
-          }}
-        >
-          View All Jobs
-        </Button>
-      </Paper>
-    </Grid>
-
-    {/* Right Sidebar */}
-        <Grid item xs={12} lg={4}>
-          {/* Performance Metrics */}
-            <Paper sx={{ p: 3, mb: 3, borderRadius: 3, border: '1px solid #e5e7eb' }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 3 }}>
-                Your Performance
-              </Typography>
-              <Box sx={{ mb: 3 }}>
+              <Box sx={{ flex: 1, minWidth: 200 }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                  <Typography variant="body2" color="text.secondary">
-                    Job Success Rate
+                  <Typography sx={{ color: DARK.subtle, fontSize: '0.82rem', fontWeight: 600 }}>
+                    Profile Completion
                   </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  <Typography sx={{ color: '#6EE7B7', fontSize: '0.82rem', fontWeight: 700 }}>
+                    78%
+                  </Typography>
+                </Box>
+                <LinearProgress 
+                  variant="determinate" 
+                  value={78} 
+                  sx={{ 
+                    height: 6, 
+                    borderRadius: 3, 
+                    background: 'rgba(148,163,184,0.08)', 
+                    '& .MuiLinearProgress-bar': { 
+                      background: 'linear-gradient(90deg, #6EE7B7, #34D399)', 
+                      borderRadius: 3 
+                    } 
+                  }} 
+                />
+              </Box>
+              
+              <Box sx={{ flex: 1, minWidth: 200 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+                  <Typography sx={{ color: DARK.subtle, fontSize: '0.82rem', fontWeight: 600 }}>
+                    Job Success Score
+                  </Typography>
+                  <Typography sx={{ color: '#818CF8', fontSize: '0.82rem', fontWeight: 700 }}>
                     {stats.completionRate}%
                   </Typography>
                 </Box>
-                <LinearProgress
-                  variant="determinate"
-                  value={stats.completionRate}
-                  sx={{
-                    height: 8,
-                    borderRadius: 4,
-                    bgcolor: '#e5e7eb',
-                    '& .MuiLinearProgress-bar': {
-                      background: 'linear-gradient(90deg, #10b981, #059669)',
-                      borderRadius: 4,
-                    },
-                  }}
+                <LinearProgress 
+                  variant="determinate" 
+                  value={stats.completionRate} 
+                  sx={{ 
+                    height: 6, 
+                    borderRadius: 3, 
+                    background: 'rgba(148,163,184,0.08)', 
+                    '& .MuiLinearProgress-bar': { 
+                      background: 'linear-gradient(90deg, #818CF8, #6366F1)', 
+                      borderRadius: 3 
+                    } 
+                  }} 
                 />
               </Box>
-
-              <Grid container spacing={2}>
-                <Grid item xs={6}>
-                  <Box sx={{ textAlign: 'center', p: 2, bgcolor: '#f9fafb', borderRadius: 3 }}>
-                    <Typography variant="h4" sx={{ fontWeight: 700, color: '#6366f1' }}>
-                      {stats.responseTime}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      Avg Response
-                    </Typography>
-                  </Box>
-                </Grid>
-                <Grid item xs={6}>
-                  <Box sx={{ textAlign: 'center', p: 2, bgcolor: '#f9fafb', borderRadius: 3 }}>
-                    <Typography variant="h4" sx={{ fontWeight: 700, color: '#10b981' }}>
-                      100%
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      On-Time Delivery
-                    </Typography>
-                  </Box>
-                </Grid>
-              </Grid>
-            </Paper>
-
-            {/* Active Proposals */}
-            <Paper sx={{ p: 3, borderRadius: 3, border: '1px solid #e5e7eb' }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
-                Active Proposals
-              </Typography>
-
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                {activeProposals.map((proposal) => (
-                  <Box
-                    key={proposal.id}
-                    sx={{
-                      p: 2,
-                      bgcolor: '#f9fafb',
-                      borderRadius: 3,
-                      border: '1px solid #e5e7eb',
-                    }}
-                  >
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        {proposal.job}
-                      </Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 700, color: '#6366f1' }}>
-                        ${proposal.bid}
-                      </Typography>
-                    </Box>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <ProposalStatusChip status={proposal.status} />
-                      <Typography variant="caption" color="text.secondary">
-                        {proposal.sent}
-                      </Typography>
-                    </Box>
-                  </Box>
-                ))}
+              
+              <Box sx={{ display: 'flex', gap: 3 }}>
+                <Box sx={{ textAlign: 'center' }}>
+                  <Typography sx={{ 
+                    fontFamily: '"Sora", sans-serif', 
+                    fontWeight: 800, 
+                    color: '#6EE7B7', 
+                    fontSize: '1.2rem' 
+                  }}>
+                    {stats.responseTime}
+                  </Typography>
+                  <Typography sx={{ color: DARK.muted, fontSize: '0.72rem' }}>
+                    Avg Response
+                  </Typography>
+                </Box>
+                <Box sx={{ textAlign: 'center' }}>
+                  <Typography sx={{ 
+                    fontFamily: '"Sora", sans-serif', 
+                    fontWeight: 800, 
+                    color: '#FCD34D', 
+                    fontSize: '1.2rem' 
+                  }}>
+                    Top 10%
+                  </Typography>
+                  <Typography sx={{ color: DARK.muted, fontSize: '0.72rem' }}>
+                    Ranking
+                  </Typography>
+                </Box>
+                <Box sx={{ textAlign: 'center' }}>
+                  <Typography sx={{ 
+                    fontFamily: '"Sora", sans-serif', 
+                    fontWeight: 800, 
+                    color: '#F87171', 
+                    fontSize: '1.2rem' 
+                  }}>
+                    100%
+                  </Typography>
+                  <Typography sx={{ color: DARK.muted, fontSize: '0.72rem' }}>
+                    On-Time
+                  </Typography>
+                </Box>
               </Box>
-
-              <Button
-                fullWidth
-                variant="text"
-                onClick={() => navigate('/my-proposals')}
-                sx={{
-                  mt: 2,
-                  textTransform: 'none',
-                  fontWeight: 600,
-                  color: '#6366f1',
-                }}
-              >
-                View All Proposals
-              </Button>
             </Paper>
+          </motion.div>
+
+          <Grid container spacing={3}>
+            {/* Recommended Jobs */}
+            <Grid item xs={12} lg={8}>
+              <motion.div variants={itemVariants}>
+                <Paper
+                  elevation={0}
+                  sx={{ 
+                    background: DARK.paper, 
+                    border: `1px solid ${DARK.border}`, 
+                    borderRadius: '20px', 
+                    p: 3 
+                  }}
+                >
+                  <Box sx={{ 
+                    display: 'flex', 
+                    justifyContent: 'space-between', 
+                    alignItems: 'center', 
+                    mb: 3 
+                  }}>
+                    <Box>
+                      <Typography sx={{ 
+                        fontFamily: '"Sora", sans-serif', 
+                        fontWeight: 700, 
+                        color: DARK.text, 
+                        fontSize: '1.1rem' 
+                      }}>
+                        Recommended For You
+                      </Typography>
+                      <Typography sx={{ color: DARK.muted, fontSize: '0.82rem', mt: 0.25 }}>
+                        Jobs matching your skills and preferences
+                      </Typography>
+                    </Box>
+                    <Button 
+                      size="small" 
+                      endIcon={<ArrowForward sx={{ fontSize: 14 }} />} 
+                      onClick={() => navigate('/jobs')}
+                      sx={{ 
+                        color: '#818CF8', 
+                        fontWeight: 600, 
+                        textTransform: 'none', 
+                        fontSize: '0.82rem' 
+                      }}
+                    >
+                      Browse All
+                    </Button>
+                  </Box>
+
+                  {recommendedJobs.length === 0 ? (
+                    <Box sx={{ textAlign: 'center', py: 6 }}>
+                      <Typography sx={{ color: DARK.subtle, mb: 2, fontSize: '0.95rem' }}>
+                        No jobs available at the moment
+                      </Typography>
+                      <Typography sx={{ color: DARK.muted, mb: 3, fontSize: '0.85rem' }}>
+                        Check back later for new opportunities
+                      </Typography>
+                      <Button 
+                        variant="contained" 
+                        onClick={() => navigate('/jobs')} 
+                        sx={{ 
+                          background: 'linear-gradient(135deg, #818CF8, #6366F1)', 
+                          fontFamily: '"Sora", sans-serif', 
+                          fontWeight: 700, 
+                          borderRadius: '10px',
+                          textTransform: 'none',
+                          px: 4,
+                        }}
+                      >
+                        Browse All Jobs
+                      </Button>
+                    </Box>
+                  ) : (
+                    <>
+                      {recommendedJobs.map((job) => (
+                        <JobCard key={job.id} job={job} navigate={navigate} />
+                      ))}
+                    </>
+                  )}
+                </Paper>
+              </motion.div>
+            </Grid>
+
+            {/* Right Sidebar */}
+            <Grid item xs={12} lg={4}>
+              {/* Active Proposals */}
+              <motion.div variants={itemVariants}>
+                <Paper
+                  elevation={0}
+                  sx={{ 
+                    background: DARK.paper, 
+                    border: `1px solid ${DARK.border}`, 
+                    borderRadius: '20px', 
+                    p: 3, 
+                    mb: 3 
+                  }}
+                >
+                  <Box sx={{ 
+                    display: 'flex', 
+                    justifyContent: 'space-between', 
+                    alignItems: 'center', 
+                    mb: 3 
+                  }}>
+                    <Typography sx={{ 
+                      fontFamily: '"Sora", sans-serif', 
+                      fontWeight: 700, 
+                      color: DARK.text, 
+                      fontSize: '1rem' 
+                    }}>
+                      Active Proposals
+                    </Typography>
+                    <Button 
+                      size="small" 
+                      onClick={() => navigate('/my-proposals')} 
+                      sx={{ 
+                        color: '#818CF8', 
+                        fontWeight: 600, 
+                        textTransform: 'none', 
+                        fontSize: '0.75rem' 
+                      }}
+                    >
+                      View all
+                    </Button>
+                  </Box>
+
+                  {activeProposals.length === 0 ? (
+                    <Box sx={{ textAlign: 'center', py: 4 }}>
+                      <Typography sx={{ color: DARK.subtle, fontSize: '0.875rem', mb: 2 }}>
+                        No proposals submitted yet
+                      </Typography>
+                      <Button 
+                        variant="contained" 
+                        size="small" 
+                        onClick={() => navigate('/jobs')} 
+                        sx={{ 
+                          background: 'linear-gradient(135deg, #818CF8, #6366F1)', 
+                          fontFamily: '"Sora", sans-serif', 
+                          fontWeight: 700, 
+                          borderRadius: '8px', 
+                          fontSize: '0.8rem',
+                          textTransform: 'none',
+                        }}
+                      >
+                        Find Jobs
+                      </Button>
+                    </Box>
+                  ) : (
+                    activeProposals.map(p => {
+                      const s = proposalStatusMap[p.status] || proposalStatusMap.PENDING;
+                      return (
+                        <Box 
+                          key={p.id} 
+                          sx={{ 
+                            p: 2, 
+                            borderRadius: '10px', 
+                            background: DARK.surface, 
+                            border: `1px solid ${DARK.border}`, 
+                            mb: 2,
+                            cursor: 'pointer',
+                            '&:hover': {
+                              borderColor: 'rgba(129,140,248,0.3)',
+                            },
+                            transition: 'all 0.2s ease',
+                          }}
+                          onClick={() => navigate(`/my-proposals/${p.id}`)}
+                        >
+                          <Typography sx={{ 
+                            fontFamily: '"Sora", sans-serif', 
+                            fontWeight: 600, 
+                            color: DARK.text, 
+                            fontSize: '0.85rem', 
+                            mb: 1 
+                          }}>
+                            {p.job}
+                          </Typography>
+                          
+                          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <Chip 
+                              label={s.label} 
+                              size="small" 
+                              icon={React.cloneElement(s.icon, { sx: { fontSize: 12, color: s.color + ' !important' } })} 
+                              sx={{ 
+                                background: s.bg, 
+                                color: s.color, 
+                                fontWeight: 600, 
+                                fontSize: '0.68rem', 
+                                height: 20 
+                              }} 
+                            />
+                            <Typography sx={{ 
+                              fontFamily: '"Sora", sans-serif', 
+                              fontWeight: 700, 
+                              color: '#6EE7B7', 
+                              fontSize: '0.88rem' 
+                            }}>
+                              ${p.bid}
+                            </Typography>
+                          </Box>
+                          
+                          <Typography sx={{ color: DARK.muted, fontSize: '0.72rem', mt: 1 }}>
+                            Sent {p.sent}
+                          </Typography>
+                        </Box>
+                      );
+                    })
+                  )}
+                </Paper>
+              </motion.div>
+
+              {/* Quick Actions */}
+              <motion.div variants={itemVariants}>
+                <Paper
+                  elevation={0}
+                  sx={{ 
+                    background: DARK.paper, 
+                    border: `1px solid ${DARK.border}`, 
+                    borderRadius: '20px', 
+                    p: 3 
+                  }}
+                >
+                  <Typography sx={{ 
+                    fontFamily: '"Sora", sans-serif', 
+                    fontWeight: 700, 
+                    color: DARK.text, 
+                    fontSize: '1rem', 
+                    mb: 3 
+                  }}>
+                    Quick Actions
+                  </Typography>
+                  
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                    {[
+                      { label: 'Browse Jobs', path: '/jobs', primary: true },
+                      { label: 'My Contracts', path: '/contracts' },
+                      { label: 'Edit Profile', path: '/profile' },
+                      { label: 'Settings', path: '/settings' },
+                      { label: 'View Proposals', path: '/my-proposals' },
+                    ].map(({ label, path, primary }) => (
+                      <Button 
+                        key={label} 
+                        fullWidth 
+                        variant={primary ? 'contained' : 'outlined'} 
+                        onClick={() => navigate(path)}
+                        sx={{ 
+                          py: 1.25, 
+                          fontFamily: '"Sora", sans-serif', 
+                          fontWeight: 700, 
+                          borderRadius: '10px', 
+                          textTransform: 'none', 
+                          fontSize: '0.85rem',
+                          ...(primary ? { 
+                            background: 'linear-gradient(135deg, #818CF8, #6366F1)', 
+                            color: '#fff', 
+                            '&:hover': { 
+                              boxShadow: '0 0 30px rgba(129,140,248,0.3)',
+                              transform: 'translateY(-1px)',
+                            } 
+                          } : { 
+                            borderColor: DARK.border, 
+                            color: DARK.subtle, 
+                            '&:hover': { 
+                              borderColor: 'rgba(129,140,248,0.3)', 
+                              color: '#818CF8', 
+                              background: 'rgba(129,140,248,0.04)' 
+                            } 
+                          }),
+                          transition: 'all 0.2s ease',
+                        }}
+                      >
+                        {label}
+                      </Button>
+                    ))}
+                  </Box>
+                </Paper>
+              </motion.div>
+            </Grid>
           </Grid>
-        </Grid>
+        </motion.div>
       </Container>
     </Box>
   );

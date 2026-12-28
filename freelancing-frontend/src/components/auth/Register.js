@@ -1,64 +1,129 @@
+/* eslint-disable no-unused-vars */
+// src/pages/Register.js
 import React, { useState } from 'react';
 import {
+  Box,
   Container,
-  Paper,
+  Typography,
   TextField,
   Button,
-  Typography,
-  Box,
   Alert,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
   CircularProgress,
-  Grid,
   InputAdornment,
   IconButton,
-  Fade,
   Stepper,
   Step,
   StepLabel,
+  Grid,
+  Paper,
 } from '@mui/material';
-import { useNavigate, Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { authAPI } from '../../api/authAPI';
-import { 
-  Person,
-  Email,
-  Lock,
+import {
   Visibility,
   VisibilityOff,
+  BoltRounded,
+  Person,
+  Work,
   Business,
-  Code,
-  ArrowBack,
+  Email,
+  Lock,
   ArrowForward,
+  ArrowBack,
   CheckCircle,
 } from '@mui/icons-material';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
+
+// Role configurations
+const ROLES = [
+  {
+    value: 'FREELANCER',
+    icon: <Work />,
+    label: 'Freelancer',
+    description: 'Find work and showcase your skills to clients worldwide',
+    color: '#818CF8',
+    bg: 'rgba(129,140,248,0.08)',
+    border: 'rgba(129,140,248,0.25)',
+    gradient: 'linear-gradient(135deg, #818CF8, #6366F1)',
+  },
+  {
+    value: 'CLIENT',
+    icon: <Business />,
+    label: 'Client',
+    description: 'Post jobs and hire talented freelancers for your projects',
+    color: '#6EE7B7',
+    bg: 'rgba(110,231,183,0.08)',
+    border: 'rgba(110,231,183,0.25)',
+    gradient: 'linear-gradient(135deg, #6EE7B7, #34D399)',
+  },
+];
+
+// Input field styling
+const inputSx = {
+  '& .MuiOutlinedInput-root': {
+    background: '#16161F',
+    borderRadius: '12px',
+    '& fieldset': { 
+      borderColor: 'rgba(148,163,184,0.1)' 
+    },
+    '&:hover fieldset': { 
+      borderColor: 'rgba(110,231,183,0.3)' 
+    },
+    '&.Mui-focused fieldset': { 
+      borderColor: '#6EE7B7' 
+    },
+  },
+  '& input': { 
+    color: '#F1F5F9', 
+    py: 1.5, 
+    fontSize: '0.9rem',
+    '&::placeholder': {
+      color: '#475569',
+      opacity: 1,
+    },
+  },
+  '& .MuiInputLabel-root': { 
+    color: '#475569' 
+  },
+  '& .MuiInputLabel-root.Mui-focused': { 
+    color: '#6EE7B7' 
+  },
+};
+
+const labelSx = {
+  color: '#94A3B8',
+  fontWeight: 700,
+  letterSpacing: '0.05em',
+  textTransform: 'uppercase',
+  fontSize: '0.7rem',
+  mb: 1,
+  display: 'block'
+};
 
 const Register = () => {
+  const [activeStep, setActiveStep] = useState(0);
+  const [role, setRole] = useState('FREELANCER');
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     password: '',
     confirmPassword: '',
-    role: 'FREELANCER',
   });
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
-  const [activeStep, setActiveStep] = useState(0);
   const navigate = useNavigate();
 
   const registerMutation = useMutation({
     mutationFn: (userData) => authAPI.register(userData),
     onSuccess: (response) => {
+      // Original success handling preserved
       const { accessToken, email } = response.data;
       localStorage.setItem('token', accessToken);
       localStorage.setItem('user', JSON.stringify({ 
         email, 
-        role: formData.role,
+        role: role,
         name: formData.name 
       }));
       navigate('/');
@@ -78,7 +143,17 @@ const Register = () => {
 
   const handleNext = () => {
     setError('');
+    
+    // Step 0 validation - Role selection
     if (activeStep === 0) {
+      if (!role) {
+        setError('Please select a role');
+        return;
+      }
+    }
+    
+    // Step 1 validation - Personal Info
+    if (activeStep === 1) {
       if (!formData.name || !formData.email) {
         setError('Please fill in all fields');
         return;
@@ -88,20 +163,7 @@ const Register = () => {
         return;
       }
     }
-    if (activeStep === 1) {
-      if (!formData.password || !formData.confirmPassword) {
-        setError('Please fill in both password fields');
-        return;
-      }
-      if (formData.password !== formData.confirmPassword) {
-        setError('Passwords do not match');
-        return;
-      }
-      if (formData.password.length < 6) {
-        setError('Password must be at least 6 characters');
-        return;
-      }
-    }
+    
     setActiveStep((prevStep) => prevStep + 1);
   };
 
@@ -114,473 +176,589 @@ const Register = () => {
     e.preventDefault();
     setError('');
 
-    const { confirmPassword, ...submitData } = formData;
-    registerMutation.mutate(submitData);
-  };
-
-  const steps = ['Personal Info', 'Account Security', 'Choose Your Role'];
-
-  const containerStyle = {
-    minHeight: '100vh',
-    background: 'linear-gradient(135deg, #ec4899 0%, #f43f5e 100%)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '20px',
-  };
-
-  const getStepContent = (step) => {
-    switch (step) {
-      case 0:
-        return (
-          <Grid container spacing={3}>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                name="name"
-                label="Full Name"
-                value={formData.name}
-                onChange={handleChange}
-                required
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Person sx={{ color: '#ec4899' }} />
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  '& .MuiOutlinedInput-root': {
-                    borderRadius: '12px',
-                    '&:hover fieldset': {
-                      borderColor: '#ec4899',
-                    },
-                    '&.Mui-focused fieldset': {
-                      borderColor: '#ec4899',
-                    },
-                  },
-                }}
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                name="email"
-                label="Email Address"
-                type="email"
-                value={formData.email}
-                onChange={handleChange}
-                required
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Email sx={{ color: '#ec4899' }} />
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  '& .MuiOutlinedInput-root': {
-                    borderRadius: '12px',
-                    '&:hover fieldset': {
-                      borderColor: '#ec4899',
-                    },
-                    '&.Mui-focused fieldset': {
-                      borderColor: '#ec4899',
-                    },
-                  },
-                }}
-              />
-            </Grid>
-          </Grid>
-        );
-      case 1:
-        return (
-          <Grid container spacing={3}>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                name="password"
-                label="Password"
-                type={showPassword ? 'text' : 'password'}
-                value={formData.password}
-                onChange={handleChange}
-                required
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Lock sx={{ color: '#ec4899' }} />
-                    </InputAdornment>
-                  ),
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton
-                        onClick={() => setShowPassword(!showPassword)}
-                        edge="end"
-                      >
-                        {showPassword ? <VisibilityOff /> : <Visibility />}
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  '& .MuiOutlinedInput-root': {
-                    borderRadius: '12px',
-                    '&:hover fieldset': {
-                      borderColor: '#ec4899',
-                    },
-                    '&.Mui-focused fieldset': {
-                      borderColor: '#ec4899',
-                    },
-                  },
-                }}
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                name="confirmPassword"
-                label="Confirm Password"
-                type={showConfirmPassword ? 'text' : 'password'}
-                value={formData.confirmPassword}
-                onChange={handleChange}
-                required
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Lock sx={{ color: '#ec4899' }} />
-                    </InputAdornment>
-                  ),
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton
-                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        edge="end"
-                      >
-                        {showConfirmPassword ? <VisibilityOff /> : <Visibility />}
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  '& .MuiOutlinedInput-root': {
-                    borderRadius: '12px',
-                    '&:hover fieldset': {
-                      borderColor: '#ec4899',
-                    },
-                    '&.Mui-focused fieldset': {
-                      borderColor: '#ec4899',
-                    },
-                  },
-                }}
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <Alert 
-                severity="info" 
-                sx={{ 
-                  borderRadius: '12px',
-                  bgcolor: '#f0f9ff',
-                  color: '#0369a1',
-                }}
-              >
-                Password must be at least 6 characters long
-              </Alert>
-            </Grid>
-          </Grid>
-        );
-      case 2:
-        return (
-          <Grid container spacing={3}>
-            <Grid item xs={12}>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 2, textAlign: 'center' }}>
-                Choose how you want to use FreelanceHub
-              </Typography>
-            </Grid>
-            <Grid item xs={12} sm={6}>
-              <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-                <Paper
-                  onClick={() => handleChange({ target: { name: 'role', value: 'CLIENT' } })}
-                  sx={{
-                    p: 3,
-                    cursor: 'pointer',
-                    borderRadius: '16px',
-                    border: formData.role === 'CLIENT' ? '3px solid #10b981' : '2px solid #e5e7eb',
-                    bgcolor: formData.role === 'CLIENT' ? '#f0fdf4' : 'white',
-                    transition: 'all 0.3s',
-                    '&:hover': {
-                      boxShadow: '0 8px 24px rgba(0,0,0,0.1)',
-                    },
-                  }}
-                >
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
-                    <Business sx={{ fontSize: 40, color: '#10b981' }} />
-                    {formData.role === 'CLIENT' && (
-                      <CheckCircle sx={{ color: '#10b981' }} />
-                    )}
-                  </Box>
-                  <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
-                    I'm a Client
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Post jobs and hire talented freelancers for your projects
-                  </Typography>
-                </Paper>
-              </motion.div>
-            </Grid>
-            <Grid item xs={12} sm={6}>
-              <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-                <Paper
-                  onClick={() => handleChange({ target: { name: 'role', value: 'FREELANCER' } })}
-                  sx={{
-                    p: 3,
-                    cursor: 'pointer',
-                    borderRadius: '16px',
-                    border: formData.role === 'FREELANCER' ? '3px solid #6366f1' : '2px solid #e5e7eb',
-                    bgcolor: formData.role === 'FREELANCER' ? '#f0f4ff' : 'white',
-                    transition: 'all 0.3s',
-                    '&:hover': {
-                      boxShadow: '0 8px 24px rgba(0,0,0,0.1)',
-                    },
-                  }}
-                >
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
-                    <Code sx={{ fontSize: 40, color: '#6366f1' }} />
-                    {formData.role === 'FREELANCER' && (
-                      <CheckCircle sx={{ color: '#6366f1' }} />
-                    )}
-                  </Box>
-                  <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
-                    I'm a Freelancer
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Find work and showcase your skills to clients worldwide
-                  </Typography>
-                </Paper>
-              </motion.div>
-            </Grid>
-          </Grid>
-        );
-      default:
-        return null;
+    // Final validation
+    if (!formData.password || !formData.confirmPassword) {
+      setError('Please fill in both password fields');
+      return;
     }
+    if (formData.password.length < 6) {
+      setError('Password must be at least 6 characters');
+      return;
+    }
+    if (formData.password !== formData.confirmPassword) {
+      setError('Passwords do not match');
+      return;
+    }
+
+    const { confirmPassword, ...submitData } = formData;
+    registerMutation.mutate({ ...submitData, role });
   };
+
+  const steps = ['Choose Role', 'Personal Info', 'Account Security'];
+  const selectedRole = ROLES.find(r => r.value === role);
 
   return (
-    <Box sx={containerStyle}>
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        style={{ width: '100%' }}
-      >
-        <Container maxWidth="md">
-          <Paper 
-            elevation={24}
-            sx={{ 
-              p: { xs: 3, sm: 5 },
-              borderRadius: '24px',
-              background: 'rgba(255, 255, 255, 0.98)',
-              backdropFilter: 'blur(20px)',
-              boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
-            }}
-          >
-            {/* Logo Section */}
-            <Box sx={{ textAlign: 'center', mb: 4 }}>
-              <motion.div
-                whileHover={{ scale: 1.05 }}
-                transition={{ type: 'spring', stiffness: 300 }}
-              >
-                <Box
-                  sx={{
-                    width: 80,
-                    height: 80,
-                    margin: '0 auto',
-                    background: 'linear-gradient(135deg, #ec4899, #f43f5e)',
-                    borderRadius: '20px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    boxShadow: '0 8px 24px rgba(236, 72, 153, 0.4)',
-                    mb: 2,
-                  }}
-                >
-                  <Typography variant="h3" sx={{ color: 'white', fontWeight: 900 }}>
-                    FH
-                  </Typography>
+    <Box sx={{ 
+      minHeight: '100vh', 
+      background: '#0A0A0F', 
+      display: 'flex', 
+      alignItems: 'center', 
+      position: 'relative', 
+      overflow: 'hidden',
+      py: 6 
+    }}>
+      {/* Google Fonts Import */}
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap');
+      `}</style>
+
+      {/* Background Gradient Elements */}
+      <Box sx={{ 
+        position: 'absolute', 
+        top: '-20%', 
+        right: '-10%', 
+        width: 600, 
+        height: 600, 
+        borderRadius: '50%', 
+        background: 'radial-gradient(circle, rgba(110,231,183,0.05) 0%, transparent 70%)', 
+        pointerEvents: 'none' 
+      }} />
+      <Box sx={{ 
+        position: 'absolute', 
+        bottom: '-20%', 
+        left: '-10%', 
+        width: 500, 
+        height: 500, 
+        borderRadius: '50%', 
+        background: 'radial-gradient(circle, rgba(129,140,248,0.05) 0%, transparent 70%)', 
+        pointerEvents: 'none' 
+      }} />
+
+      <Container maxWidth="sm" sx={{ position: 'relative', zIndex: 1 }}>
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+        >
+          {/* Logo Section */}
+          <Box sx={{ textAlign: 'center', mb: 4 }}>
+            <motion.div
+              whileHover={{ scale: 1.05 }}
+              transition={{ type: 'spring', stiffness: 300 }}
+            >
+              <Box sx={{ 
+                display: 'inline-flex', 
+                alignItems: 'center', 
+                gap: 1.5, 
+                mb: 3 
+              }}>
+                <Box sx={{ 
+                  width: 48, 
+                  height: 48, 
+                  background: 'linear-gradient(135deg, #6EE7B7 0%, #34D399 50%, #818CF8 100%)',
+                  borderRadius: '14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 0 30px rgba(110,231,183,0.35)',
+                  position: 'relative',
+                  '&::after': {
+                    content: '""',
+                    position: 'absolute',
+                    inset: 1,
+                    background: 'linear-gradient(135deg, #6EE7B7, #818CF8)',
+                    borderRadius: '12px',
+                    opacity: 0.3,
+                  }
+                }}>
+                  <BoltRounded sx={{ fontSize: 26, color: '#0A0A0F', position: 'relative', zIndex: 1 }} />
                 </Box>
-              </motion.div>
-              <Typography 
-                variant="h4" 
-                sx={{ 
-                  fontWeight: 800,
-                  background: 'linear-gradient(45deg, #ec4899, #f43f5e)',
+                <Typography sx={{ 
+                  fontFamily: '"Sora", sans-serif', 
+                  fontWeight: 800, 
+                  fontSize: '1.6rem', 
+                  background: 'linear-gradient(135deg, #F1F5F9 30%, #6EE7B7 100%)',
                   WebkitBackgroundClip: 'text',
                   WebkitTextFillColor: 'transparent',
-                  mb: 0.5
-                }}
-              >
-                Join FreelanceHub
-              </Typography>
-              <Typography variant="body1" color="text.secondary" sx={{ fontWeight: 500 }}>
-                Create your account and start your journey
-              </Typography>
-            </Box>
+                  letterSpacing: '-0.02em',
+                }}>
+                  FreelanceHub
+                </Typography>
+              </Box>
+            </motion.div>
             
-            <Stepper 
-              activeStep={activeStep} 
+            <Typography 
+              variant="h4" 
               sx={{ 
-                mb: 5,
-                '& .MuiStepIcon-root.Mui-active': {
-                  color: '#ec4899',
-                },
-                '& .MuiStepIcon-root.Mui-completed': {
-                  color: '#10b981',
-                },
+                fontFamily: '"Sora", sans-serif', 
+                fontWeight: 800, 
+                color: '#F1F5F9', 
+                mb: 1, 
+                letterSpacing: '-0.03em' 
               }}
             >
-              {steps.map((label) => (
-                <Step key={label}>
-                  <StepLabel>{label}</StepLabel>
-                </Step>
-              ))}
-            </Stepper>
-            
+              Create your account
+            </Typography>
+            <Typography sx={{ color: '#475569', fontSize: '0.95rem' }}>
+              Join thousands of professionals on FreelanceHub
+            </Typography>
+          </Box>
+
+          {/* Stepper */}
+          <Stepper 
+            activeStep={activeStep} 
+            sx={{ 
+              mb: 4,
+              '& .MuiStepLabel-label': { 
+                color: '#475569', 
+                fontFamily: '"Sora", sans-serif', 
+                fontSize: '0.8rem' 
+              },
+              '& .MuiStepLabel-label.Mui-active': { 
+                color: '#6EE7B7' 
+              },
+              '& .MuiStepLabel-label.Mui-completed': { 
+                color: '#34D399' 
+              },
+              '& .MuiStepIcon-root': { 
+                color: '#1E293B' 
+              },
+              '& .MuiStepIcon-root.Mui-active': { 
+                color: '#6EE7B7' 
+              },
+              '& .MuiStepIcon-root.Mui-completed': { 
+                color: '#34D399' 
+              },
+              '& .MuiStepConnector-line': { 
+                borderColor: 'rgba(148,163,184,0.1)' 
+              },
+            }}
+          >
+            {steps.map(label => (
+              <Step key={label}>
+                <StepLabel>{label}</StepLabel>
+              </Step>
+            ))}
+          </Stepper>
+
+          {/* Main Card */}
+          <Box sx={{ 
+            background: '#111118', 
+            border: '1px solid rgba(148,163,184,0.08)', 
+            borderRadius: '24px', 
+            p: { xs: 3, sm: 4 },
+            backdropFilter: 'blur(20px)',
+            boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
+          }}>
+            {/* Error Alert */}
             {error && (
-              <Fade in={!!error}>
-                <Alert 
-                  severity="error" 
-                  sx={{ 
-                    mb: 3,
-                    borderRadius: '12px',
-                  }}
-                  onClose={() => setError('')}
-                >
-                  {error}
-                </Alert>
-              </Fade>
+              <Alert 
+                severity="error" 
+                onClose={() => setError('')}
+                sx={{ 
+                  mb: 3, 
+                  background: 'rgba(248,113,113,0.08)', 
+                  border: '1px solid rgba(248,113,113,0.2)', 
+                  color: '#FCA5A5', 
+                  borderRadius: '12px',
+                  '& .MuiAlert-icon': { color: '#F87171' },
+                  '& .MuiAlert-message': { fontWeight: 500 }
+                }}
+              >
+                {error}
+              </Alert>
             )}
-            
-            <form onSubmit={handleSubmit}>
-              <Box sx={{ mb: 4, minHeight: '280px' }}>
-                {getStepContent(activeStep)}
-              </Box>
-              
-              <Grid container spacing={2} justifyContent="space-between" alignItems="center">
-                <Grid item>
-                  {activeStep > 0 && (
-                    <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+
+            <AnimatePresence mode="wait">
+              {/* Step 0: Role Selection */}
+              {activeStep === 0 && (
+                <motion.div
+                  key="step0"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  <Typography sx={{ color: '#94A3B8', mb: 3, fontSize: '0.95rem' }}>
+                    How do you want to use FreelanceHub?
+                  </Typography>
+                  
+                  <Grid container spacing={2} sx={{ mb: 4 }}>
+                    {ROLES.map((r) => (
+                      <Grid item xs={12} sm={6} key={r.value}>
+                        <motion.div whileHover={{ y: -4 }} whileTap={{ scale: 0.98 }}>
+                          <Paper
+                            onClick={() => setRole(r.value)}
+                            elevation={0}
+                            sx={{
+                              p: 3,
+                              cursor: 'pointer',
+                              borderRadius: '16px',
+                              border: role === r.value ? `2px solid ${r.color}` : '1px solid rgba(148,163,184,0.1)',
+                              background: role === r.value ? r.bg : 'transparent',
+                              transition: 'all 0.2s ease',
+                              '&:hover': {
+                                borderColor: r.color,
+                                background: r.bg,
+                                transform: 'translateY(-2px)',
+                              },
+                            }}
+                          >
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
+                              <Box sx={{ 
+                                width: 40, 
+                                height: 40, 
+                                borderRadius: '10px', 
+                                background: role === r.value ? r.bg : 'rgba(148,163,184,0.05)',
+                                border: `1px solid ${role === r.value ? r.color : 'rgba(148,163,184,0.1)'}`,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: r.color,
+                              }}>
+                                {r.icon}
+                              </Box>
+                              {role === r.value && (
+                                <CheckCircle sx={{ color: r.color, fontSize: 20 }} />
+                              )}
+                            </Box>
+                            <Typography 
+                              sx={{ 
+                                fontFamily: '"Sora", sans-serif', 
+                                fontWeight: 700, 
+                                color: '#F1F5F9', 
+                                fontSize: '1rem',
+                                mb: 0.5 
+                              }}
+                            >
+                              {r.label}
+                            </Typography>
+                            <Typography sx={{ color: '#475569', fontSize: '0.8rem', lineHeight: 1.4 }}>
+                              {r.description}
+                            </Typography>
+                          </Paper>
+                        </motion.div>
+                      </Grid>
+                    ))}
+                  </Grid>
+
+                  <Button
+                    fullWidth
+                    variant="contained"
+                    onClick={handleNext}
+                    endIcon={<ArrowForward />}
+                    disabled={!role}
+                    sx={{
+                      py: 1.5,
+                      fontSize: '0.95rem',
+                      fontWeight: 700,
+                      borderRadius: '12px',
+                      background: selectedRole?.gradient || 'linear-gradient(135deg, #6EE7B7, #818CF8)',
+                      color: '#0A0A0F',
+                      textTransform: 'none',
+                      '&:hover': {
+                        background: selectedRole?.gradient?.replace('135deg', '225deg') || 'linear-gradient(225deg, #6EE7B7, #818CF8)',
+                      },
+                      '&:disabled': {
+                        background: 'rgba(148,163,184,0.1)',
+                        color: '#475569',
+                      }
+                    }}
+                  >
+                    Continue as {selectedRole?.label || '...'}
+                  </Button>
+                </motion.div>
+              )}
+
+              {/* Step 1: Personal Info */}
+              {activeStep === 1 && (
+                <motion.div
+                  key="step1"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  <Box sx={{ mb: 2.5 }}>
+                    <Typography variant="caption" sx={labelSx}>
+                      Full Name
+                    </Typography>
+                    <TextField
+                      fullWidth
+                      name="name"
+                      value={formData.name}
+                      onChange={handleChange}
+                      placeholder="John Doe"
+                      InputProps={{
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <Person sx={{ color: '#475569', fontSize: 18 }} />
+                          </InputAdornment>
+                        ),
+                      }}
+                      sx={inputSx}
+                    />
+                  </Box>
+                  
+                  <Box sx={{ mb: 4 }}>
+                    <Typography variant="caption" sx={labelSx}>
+                      Email Address
+                    </Typography>
+                    <TextField
+                      fullWidth
+                      name="email"
+                      type="email"
+                      value={formData.email}
+                      onChange={handleChange}
+                      placeholder="you@example.com"
+                      InputProps={{
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <Email sx={{ color: '#475569', fontSize: 18 }} />
+                          </InputAdornment>
+                        ),
+                      }}
+                      sx={inputSx}
+                    />
+                  </Box>
+
+                  <Box sx={{ display: 'flex', gap: 2 }}>
+                    <Button
+                      variant="outlined"
+                      onClick={handleBack}
+                      startIcon={<ArrowBack />}
+                      sx={{
+                        py: 1.5,
+                        px: 3,
+                        fontWeight: 700,
+                        borderRadius: '12px',
+                        borderColor: 'rgba(148,163,184,0.15)',
+                        color: '#94A3B8',
+                        '&:hover': {
+                          borderColor: 'rgba(148,163,184,0.3)',
+                          background: 'transparent',
+                        },
+                      }}
+                    >
+                      Back
+                    </Button>
+                    <Button
+                      fullWidth
+                      variant="contained"
+                      onClick={handleNext}
+                      endIcon={<ArrowForward />}
+                      sx={{
+                        py: 1.5,
+                        fontSize: '0.95rem',
+                        fontWeight: 700,
+                        borderRadius: '12px',
+                        background: 'linear-gradient(135deg, #6EE7B7, #818CF8)',
+                        color: '#0A0A0F',
+                        '&:hover': {
+                          background: 'linear-gradient(225deg, #6EE7B7, #818CF8)',
+                        },
+                      }}
+                    >
+                      Continue
+                    </Button>
+                  </Box>
+                </motion.div>
+              )}
+
+              {/* Step 2: Password */}
+              {activeStep === 2 && (
+                <motion.div
+                  key="step2"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  <Box component="form" onSubmit={handleSubmit}>
+                    <Box sx={{ mb: 2.5 }}>
+                      <Typography variant="caption" sx={labelSx}>
+                        Password
+                      </Typography>
+                      <TextField
+                        fullWidth
+                        name="password"
+                        type={showPassword ? 'text' : 'password'}
+                        value={formData.password}
+                        onChange={handleChange}
+                        placeholder="Min. 6 characters"
+                        InputProps={{
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <Lock sx={{ color: '#475569', fontSize: 18 }} />
+                            </InputAdornment>
+                          ),
+                          endAdornment: (
+                            <InputAdornment position="end">
+                              <IconButton
+                                onClick={() => setShowPassword(!showPassword)}
+                                sx={{ color: '#475569' }}
+                                edge="end"
+                              >
+                                {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
+                              </IconButton>
+                            </InputAdornment>
+                          ),
+                        }}
+                        sx={inputSx}
+                      />
+                    </Box>
+
+                    <Box sx={{ mb: 4 }}>
+                      <Typography variant="caption" sx={labelSx}>
+                        Confirm Password
+                      </Typography>
+                      <TextField
+                        fullWidth
+                        name="confirmPassword"
+                        type={showConfirmPassword ? 'text' : 'password'}
+                        value={formData.confirmPassword}
+                        onChange={handleChange}
+                        placeholder="Repeat your password"
+                        InputProps={{
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <Lock sx={{ color: '#475569', fontSize: 18 }} />
+                            </InputAdornment>
+                          ),
+                          endAdornment: (
+                            <InputAdornment position="end">
+                              <IconButton
+                                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                                sx={{ color: '#475569' }}
+                                edge="end"
+                              >
+                                {showConfirmPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
+                              </IconButton>
+                            </InputAdornment>
+                          ),
+                        }}
+                        sx={inputSx}
+                      />
+                    </Box>
+
+                    {/* Password Hint */}
+                    <Alert 
+                      severity="info" 
+                      sx={{ 
+                        mb: 4,
+                        borderRadius: '12px',
+                        background: 'rgba(110,231,183,0.08)',
+                        border: '1px solid rgba(110,231,183,0.2)',
+                        color: '#6EE7B7',
+                        '& .MuiAlert-icon': { color: '#6EE7B7' },
+                      }}
+                    >
+                      Password must be at least 6 characters long
+                    </Alert>
+
+                    <Box sx={{ display: 'flex', gap: 2 }}>
                       <Button
-                        onClick={handleBack}
                         variant="outlined"
+                        onClick={handleBack}
                         startIcon={<ArrowBack />}
                         sx={{
-                          borderRadius: '12px',
-                          px: 4,
-                          py: 1.25,
-                          borderWidth: 2,
+                          py: 1.5,
+                          px: 3,
                           fontWeight: 700,
-                          borderColor: '#e5e7eb',
+                          borderRadius: '12px',
+                          borderColor: 'rgba(148,163,184,0.15)',
+                          color: '#94A3B8',
                           '&:hover': {
-                            borderColor: '#ec4899',
-                            borderWidth: 2,
+                            borderColor: 'rgba(148,163,184,0.3)',
+                            background: 'transparent',
                           },
                         }}
                       >
                         Back
                       </Button>
-                    </motion.div>
-                  )}
-                </Grid>
-                <Grid item>
-                  {activeStep < steps.length - 1 ? (
-                    <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-                      <Button
-                        onClick={handleNext}
-                        variant="contained"
-                        endIcon={<ArrowForward />}
-                        sx={{
-                          borderRadius: '12px',
-                          px: 4,
-                          py: 1.25,
-                          fontWeight: 700,
-                          background: 'linear-gradient(45deg, #ec4899, #f43f5e)',
-                          '&:hover': {
-                            background: 'linear-gradient(45deg, #db2777, #e11d48)',
-                          },
-                        }}
-                      >
-                        Continue
-                      </Button>
-                    </motion.div>
-                  ) : (
-                    <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
                       <Button
                         type="submit"
+                        fullWidth
                         variant="contained"
                         disabled={registerMutation.isPending}
                         sx={{
-                          py: 1.75,
-                          px: 6,
-                          borderRadius: '12px',
-                          background: 'linear-gradient(45deg, #ec4899, #f43f5e)',
-                          fontSize: '1rem',
+                          py: 1.5,
+                          fontSize: '0.95rem',
                           fontWeight: 700,
-                          boxShadow: '0 4px 20px rgba(236, 72, 153, 0.4)',
+                          borderRadius: '12px',
+                          background: 'linear-gradient(135deg, #6EE7B7, #818CF8)',
+                          color: '#0A0A0F',
                           '&:hover': {
-                            background: 'linear-gradient(45deg, #db2777, #e11d48)',
-                            boxShadow: '0 8px 30px rgba(236, 72, 153, 0.5)',
+                            background: 'linear-gradient(225deg, #6EE7B7, #818CF8)',
                           },
                         }}
                       >
                         {registerMutation.isPending ? (
-                          <CircularProgress size={24} color="inherit" />
+                          <CircularProgress size={20} sx={{ color: '#0A0A0F' }} />
                         ) : (
                           'Create Account'
                         )}
                       </Button>
-                    </motion.div>
-                  )}
-                </Grid>
-              </Grid>
-            </form>
-            
-            <Box sx={{ textAlign: 'center', mt: 6, pt: 4, borderTop: '1px solid #e5e7eb' }}>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 2, fontWeight: 500 }}>
-                Already have an account?
-              </Typography>
-              <motion.div whileHover={{ scale: 1.05 }}>
-                <Button
-                  component={Link}
-                  to="/login"
-                  variant="outlined"
-                  sx={{
-                    borderRadius: '12px',
-                    px: 4,
-                    py: 1.25,
-                    borderColor: '#ec4899',
-                    color: '#ec4899',
-                    fontWeight: 700,
-                    borderWidth: 2,
-                    '&:hover': {
-                      borderColor: '#db2777',
-                      backgroundColor: 'rgba(236, 72, 153, 0.08)',
-                      borderWidth: 2,
-                    },
-                  }}
-                >
-                  Sign In Instead
-                </Button>
-              </motion.div>
-            </Box>
-            
-            <Box sx={{ mt: 4 }}>
-              <Typography variant="caption" color="text.secondary" align="center" display="block">
-                By registering, you agree to our <Link to="/terms" style={{ color: '#ec4899', textDecoration: 'none', fontWeight: 600 }}>Terms</Link> and <Link to="/privacy" style={{ color: '#ec4899', textDecoration: 'none', fontWeight: 600 }}>Privacy Policy</Link>
-              </Typography>
-            </Box>
-          </Paper>
-        </Container>
-      </motion.div>
+                    </Box>
+                  </Box>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </Box>
+
+          {/* Sign In Link */}
+          <Typography sx={{ textAlign: 'center', mt: 3, color: '#475569', fontSize: '0.875rem' }}>
+            Already have an account?{' '}
+            <Typography
+              component={Link}
+              to="/login"
+              sx={{
+                color: '#6EE7B7',
+                fontWeight: 700,
+                textDecoration: 'none',
+                '&:hover': { color: '#34D399' },
+              }}
+            >
+              Sign in
+            </Typography>
+          </Typography>
+
+          {/* Terms Agreement */}
+          <Typography 
+            variant="caption" 
+            sx={{ 
+              color: '#475569', 
+              display: 'block',
+              textAlign: 'center',
+              mt: 2,
+              fontSize: '0.7rem',
+            }}
+          >
+            By registering, you agree to our{' '}
+            <Link 
+              to="/terms" 
+              style={{ 
+                color: '#6EE7B7', 
+                textDecoration: 'none', 
+                fontWeight: 600 
+              }}
+            >
+              Terms
+            </Link>{' '}
+            and{' '}
+            <Link 
+              to="/privacy" 
+              style={{ 
+                color: '#6EE7B7', 
+                textDecoration: 'none', 
+                fontWeight: 600 
+              }}
+            >
+              Privacy Policy
+            </Link>
+          </Typography>
+        </motion.div>
+      </Container>
     </Box>
   );
 };

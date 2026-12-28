@@ -11,7 +11,7 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
   const token = localStorage.getItem('token');
   const isAuth = isAuthenticated || !!token;
   
-  if (!isAuth && !token) {
+  if (!isAuth) {
     return <Navigate to="/login" />;
   }
   
@@ -20,7 +20,10 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
     const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
     const userRole = user?.role || storedUser?.role;
     
-    if (userRole && !allowedRoles.includes(userRole)) {
+    if (!userRole) {
+      return <Navigate to="/login" />;
+    }
+    if (!allowedRoles.includes(userRole)) {
       return <Navigate to="/" />;
     }
   }
