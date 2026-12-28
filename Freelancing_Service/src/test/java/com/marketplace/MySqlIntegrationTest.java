@@ -1,6 +1,7 @@
 package com.marketplace;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -12,6 +13,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.testcontainers.containers.MySQLContainer;
@@ -158,5 +160,13 @@ class MySqlIntegrationTest {
         mockMvc.perform(post("/api/auth/forgot-password")
                         .param("email", "mysql-client@test.com"))
                 .andExpect(status().isOk());
+
+        // Verify profile picture upload endpoint
+        MockMultipartFile pic = new MockMultipartFile("file", "avatar.png", "image/png", new byte[]{1, 2, 3, 4});
+        mockMvc.perform(multipart("/api/profile/picture")
+                        .file(pic)
+                        .header("Authorization", "Bearer " + clientToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profilePictureUrl").isNotEmpty());
     }
 }

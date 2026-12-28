@@ -422,6 +422,62 @@ public class ContractService {
         
         return messageRepository.findByContractOrderBySendAtAsc(contract);
     }
+
+    // Raise dispute (client or freelancer on ACTIVE contract)
+    public ContractResponseDTO raiseDispute(Long contractId, Long userId, String reason) {
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new RuntimeException("Contract not found"));
+        if (!contract.getClient().getId().equals(userId) &&
+            !contract.getFreelancer().getId().equals(userId)) {
+            throw new AccessDeniedException("Only contract participants can raise a dispute");
+        }
+        if (contract.getStatus() != ContractStatus.ACTIVE) {
+            throw new RuntimeException("Only active contracts can be disputed");
+        }
+        contract.setStatus(ContractStatus.DISPUTED);
+        contract.setCancellationReason(reason);
+        Contract saved = contractRepository.save(contract);
+        User sender = contract.getClient().getId().equals(userId) ? contract.getClient() : contract.getFreelancer();
+        createSystemMessage(saved, sender, "Dispute raised: " + (reason != null ? reason : "No reason provided"));
+        return convertToDTO(saved);
+    }
+
+    // Resolve dispute (ADMIN only)
+    public ContractResponseDTO resolveDispute(Long contractId, ContractStatus resolution, String notes) {
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new RuntimeException("Contract not found"));
+        if (contract.getStatus() != ContractStatus.DISPUTED) {
+            throw new RuntimeException("Contract is not in DISPUTED status");
+        }
+        if (resolution != ContractStatus.ACTIVE && resolution != ContractStatus.COMPLETED && resolution != ContractStatus.CANCELLED) {
+            throw new RuntimeException("Invalid dispute resolution status");
+        }
+        contract.setStatus(resolution);
+        if (resolution == ContractStatus.CANCELLED) {
+            contract.setCancelledAt(LocalDateTime.now());
+            contract.setCancellationReason(notes);
+            if (Boolean.TRUE.equals(contract.getEscrowFunded()) && contract.getAmountInEscrow() != null
+                    && contract.getAmountInEscrow().compareTo(BigDecimal.ZERO) > 0) {
+                String refundKey = "dispute-refund-" + contractId;
+                if (ledgerRepository.findByIdempotencyKey(refundKey).isEmpty()) {
+                    LedgerEntry refund = new LedgerEntry();
+                    refund.setContract(contract);
+                    refund.setUser(contract.getClient());
+                    refund.setEntryType(LedgerEntryType.REFUND);
+                    refund.setAmount(contract.getAmountInEscrow());
+                    refund.setIdempotencyKey(refundKey);
+                    refund.setStatus(LedgerStatus.COMPLETED);
+                    ledgerRepository.save(refund);
+                }
+                contract.setAmountInEscrow(BigDecimal.ZERO);
+            }
+        } else if (resolution == ContractStatus.COMPLETED) {
+            contract.setCompletedAt(LocalDateTime.now());
+        }
+        Contract saved = contractRepository.save(contract);
+        createSystemMessage(saved, saved.getClient(), "Dispute resolved by admin (" + resolution + "): " + (notes != null ? notes : ""));
+        return convertToDTO(saved);
+    }
     
     // Helper methods
     private void createMilestones(Contract contract, List<MilestoneRequestDTO> milestoneRequests) {

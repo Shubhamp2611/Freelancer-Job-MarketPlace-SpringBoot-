@@ -33,6 +33,12 @@ public class User {
 	
 	private LocalDateTime createdAt = LocalDateTime.now();
 
+	@Column(length = 512)
+	private String profilePictureUrl;
+
+	@Column(nullable = false)
+	private boolean emailVerified = false;
+
 	public Long getId() {
 		return id;
 	}
@@ -79,6 +85,22 @@ public class User {
 
 	public void setCreatedAt(LocalDateTime createdAt) {
 		this.createdAt = createdAt;
+	}
+
+	public String getProfilePictureUrl() {
+		return profilePictureUrl;
+	}
+
+	public void setProfilePictureUrl(String profilePictureUrl) {
+		this.profilePictureUrl = profilePictureUrl;
+	}
+
+	public boolean isEmailVerified() {
+		return emailVerified;
+	}
+
+	public void setEmailVerified(boolean emailVerified) {
+		this.emailVerified = emailVerified;
 	}
 
 	@Override

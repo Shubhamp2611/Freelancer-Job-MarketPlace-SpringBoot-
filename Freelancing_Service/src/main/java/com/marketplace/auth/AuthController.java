@@ -41,4 +41,10 @@ public class AuthController {
         authService.resetPassword(payload.get("token"), payload.get("newPassword"));
         return ResponseEntity.ok(Map.of("message", "Password reset successfully"));
     }
+
+    @PostMapping("/verify-email")
+    public ResponseEntity<Map<String, String>> verifyEmail(@RequestParam String token) {
+        authService.verifyEmail(token);
+        return ResponseEntity.ok(Map.of("message", "Email verified successfully"));
+    }
 }

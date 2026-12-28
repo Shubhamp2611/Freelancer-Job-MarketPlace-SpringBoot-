@@ -7,11 +7,16 @@ import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.marketplace.contract.Contract;
 import com.marketplace.contract.ContractRepository;
+import com.marketplace.contract.ContractResponseDTO;
+import com.marketplace.contract.ContractService;
 import com.marketplace.contract.ContractStatus;
 import com.marketplace.job.JobRepository;
 import com.marketplace.job.JobStatus;
@@ -27,15 +32,18 @@ public class AdminController {
     private final JobRepository jobRepository;
     private final ProposalRepository proposalRepository;
     private final ContractRepository contractRepository;
+    private final ContractService contractService;
 
     public AdminController(UserRepository userRepository,
                            JobRepository jobRepository,
                            ProposalRepository proposalRepository,
-                           ContractRepository contractRepository) {
+                           ContractRepository contractRepository,
+                           ContractService contractService) {
         this.userRepository = userRepository;
         this.jobRepository = jobRepository;
         this.proposalRepository = proposalRepository;
         this.contractRepository = contractRepository;
+        this.contractService = contractService;
     }
 
     @GetMapping("/dashboard")
@@ -73,5 +81,13 @@ public class AdminController {
                         .map(UserProfileDTO::from)
                         .toList()
         );
+    }
+
+    @PutMapping("/contracts/{contractId}/resolve-dispute")
+    public ResponseEntity<ContractResponseDTO> resolveDispute(
+            @PathVariable Long contractId,
+            @RequestParam ContractStatus resolution,
+            @RequestParam(required = false) String notes) {
+        return ResponseEntity.ok(contractService.resolveDispute(contractId, resolution, notes));
     }
 }

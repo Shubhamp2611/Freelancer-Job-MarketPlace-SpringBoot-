@@ -172,4 +172,13 @@ public class ContractController {
         List<ContractMessage> messages = contractService.getMessages(contractId, userId);
         return ResponseEntity.ok(messages);
     }
+
+    // PUT: Raise dispute
+    @PutMapping("/{contractId}/dispute")
+    public ResponseEntity<ContractResponseDTO> raiseDispute(
+            @PathVariable Long contractId,
+            @RequestParam(required = false) String reason) {
+        Long userId = securityUtil.getCurrentUserId();
+        return ResponseEntity.ok(contractService.raiseDispute(contractId, userId, reason));
+    }
 }

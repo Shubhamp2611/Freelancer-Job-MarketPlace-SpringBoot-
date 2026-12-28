@@ -21,6 +21,7 @@ public class AuthService {
     private final JwtUtil jwtUtil;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final EmailVerificationTokenRepository emailVerificationTokenRepository;
 
     private final long REFRESH_TOKEN_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
@@ -28,12 +29,14 @@ public class AuthService {
                        PasswordEncoder passwordEncoder,
                        JwtUtil jwtUtil,
                        RefreshTokenRepository refreshTokenRepository,
-                       PasswordResetTokenRepository passwordResetTokenRepository) {
+                       PasswordResetTokenRepository passwordResetTokenRepository,
+                       EmailVerificationTokenRepository emailVerificationTokenRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordResetTokenRepository = passwordResetTokenRepository;
+        this.emailVerificationTokenRepository = emailVerificationTokenRepository;
     }
 
     @Transactional  // Add to each method
@@ -54,6 +57,12 @@ public class AuthService {
         user.setRole(requestedRole);
 
         userRepository.save(user);
+
+        EmailVerificationToken verification = new EmailVerificationToken();
+        verification.setUser(user);
+        verification.setToken(UUID.randomUUID().toString());
+        verification.setExpiryDate(Instant.now().plusMillis(24 * 60 * 60 * 1000L));
+        emailVerificationTokenRepository.save(verification);
 
         return generateTokens(user);
     }
@@ -125,5 +134,18 @@ public class AuthService {
         userRepository.save(user);
         resetToken.setUsed(true);
         passwordResetTokenRepository.save(resetToken);
+    }
+
+    public void verifyEmail(String token) {
+        EmailVerificationToken verification = emailVerificationTokenRepository.findByToken(token)
+                .orElseThrow(() -> new RuntimeException("Invalid verification token"));
+        if (verification.isUsed() || verification.getExpiryDate().isBefore(Instant.now())) {
+            throw new RuntimeException("Verification token is expired or already used");
+        }
+        User user = verification.getUser();
+        user.setEmailVerified(true);
+        userRepository.save(user);
+        verification.setUsed(true);
+        emailVerificationTokenRepository.save(verification);
     }
 }

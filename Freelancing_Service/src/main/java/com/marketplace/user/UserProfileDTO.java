@@ -7,7 +7,9 @@ public record UserProfileDTO(
         String name,
         String email,
         Role role,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        String profilePictureUrl,
+        boolean emailVerified
 ) {
     public static UserProfileDTO from(User user) {
         return new UserProfileDTO(
@@ -15,7 +17,9 @@ public record UserProfileDTO(
                 user.getName(),
                 user.getEmail(),
                 user.getRole(),
-                user.getCreatedAt()
+                user.getCreatedAt(),
+                user.getProfilePictureUrl(),
+                user.isEmailVerified()
         );
     }
 }
