@@ -35,7 +35,11 @@ public class JwtFilter extends OncePerRequestFilter{
 		
 		if(authHeader != null && authHeader.startsWith("Bearer ")) {
 			token = authHeader.substring(7);
-            email = jwtUtil.extractEmail(token);
+			try {
+				email = jwtUtil.extractEmail(token);
+			} catch (Exception ignored) {
+				// Invalid or expired JWT; leave request unauthenticated so SecurityConfig handles 401/403
+			}
 		}
 		
 		if(email != null && SecurityContextHolder.getContext().getAuthentication() == null) {

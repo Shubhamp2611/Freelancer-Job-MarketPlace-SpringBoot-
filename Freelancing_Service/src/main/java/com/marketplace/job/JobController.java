@@ -35,6 +35,12 @@ public class JobController {
     }
     
     //GET: get all open jobs(for freelancers)
+    @GetMapping
+    public ResponseEntity<List<JobResponseDTO>> getAllJobs(){
+        return ResponseEntity.ok(jobService.getOpenJobs());
+    }
+
+    //GET: get all open jobs(for freelancers)
     @GetMapping("/open")
     public ResponseEntity<List<JobResponseDTO>> getOpenJobs(){
         List<JobResponseDTO> jobs = jobService.getOpenJobs();

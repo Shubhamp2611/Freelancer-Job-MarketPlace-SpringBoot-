@@ -39,11 +39,16 @@ public class AuthService {
             throw new RuntimeException("Email already registered");
         }
 
+        Role requestedRole = request.getRole() != null ? request.getRole() : Role.USER;
+        if (requestedRole == Role.ADMIN) {
+            throw new RuntimeException("Cannot self-register as ADMIN");
+        }
+
         User user = new User();
         user.setName(request.getName());
         user.setEmail(request.getEmail());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setRole(request.getRole() != null ? request.getRole() : Role.USER);
+        user.setRole(requestedRole);
 
         userRepository.save(user);
 

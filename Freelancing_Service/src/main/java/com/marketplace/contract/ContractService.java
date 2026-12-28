@@ -107,6 +107,17 @@ public class ContractService {
         return convertToDTO(contract);
     }
     
+    // Get milestones for a contract
+    public List<Milestone> getMilestones(Long contractId, Long userId) {
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new RuntimeException("Contract not found"));
+        if (!contract.getClient().getId().equals(userId) &&
+            !contract.getFreelancer().getId().equals(userId)) {
+            throw new RuntimeException("You don't have permission to view milestones for this contract");
+        }
+        return milestoneRepository.findByContractOrderBySequenceAsc(contract);
+    }
+
     // Get contracts for current user
     public List<ContractResponseDTO> getMyContracts(Long userId) {
         User user = userRepository.findById(userId)
@@ -342,7 +353,7 @@ public class ContractService {
             throw new RuntimeException("You cannot view messages for this contract");
         }
         
-        return messageRepository.findByContractOrderBySentAtAsc(contract);
+        return messageRepository.findByContractOrderBySendAtAsc(contract);
     }
     
     // Helper methods

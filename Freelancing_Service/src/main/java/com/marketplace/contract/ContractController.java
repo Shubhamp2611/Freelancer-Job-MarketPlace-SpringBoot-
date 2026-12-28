@@ -58,6 +58,13 @@ public class ContractController {
     	return ResponseEntity.ok(contracts);
     }
     
+    // GET: Get milestones for contract
+    @GetMapping("/{contractId}/milestones")
+    public ResponseEntity<List<Milestone>> getMilestones(@PathVariable Long contractId) {
+        Long userId = securityUtil.getCurrentUserId();
+        return ResponseEntity.ok(contractService.getMilestones(contractId, userId));
+    }
+
     // PUT: Fund escrow (CLIENT only)
     @PutMapping("/{contractId}/fund-escrow")
     public ResponseEntity<ContractResponseDTO> fundEscrow(@PathVariable Long contractId) {
