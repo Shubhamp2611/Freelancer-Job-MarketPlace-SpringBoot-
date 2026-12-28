@@ -25,7 +25,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @SpringBootTest(properties = {
         "spring.jpa.hibernate.ddl-auto=validate",
         "spring.flyway.enabled=true",
-        "jwt.secret=test-secret-key-that-is-at-least-32-characters-long-123456"
+        "jwt.secret=test-secret-key-that-is-at-least-32-characters-long-123456",
+        "razorpay.webhook-secret=test_webhook_secret_123"
 })
 @AutoConfigureMockMvc
 class MySqlIntegrationTest {
@@ -137,5 +138,12 @@ class MySqlIntegrationTest {
                         .param("rating", "5"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED"));
+
+        // Verify freelancer ledger history has the milestone release
+        mockMvc.perform(get("/api/payments/history")
+                        .header("Authorization", "Bearer " + freelancerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].entryType").value("MILESTONE_RELEASE"))
+                .andExpect(jsonPath("$[0].amount").value(500.0));
     }
 }

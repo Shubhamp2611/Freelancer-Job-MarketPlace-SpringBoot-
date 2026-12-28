@@ -3,6 +3,10 @@ package com.marketplace.contract;
 import com.marketplace.job.Job;
 import com.marketplace.job.JobRepository;
 import com.marketplace.job.JobStatus;
+import com.marketplace.payment.LedgerEntry;
+import com.marketplace.payment.LedgerEntryRepository;
+import com.marketplace.payment.LedgerEntryType;
+import com.marketplace.payment.LedgerStatus;
 import com.marketplace.proposal.Proposal;
 import com.marketplace.proposal.ProposalRepository;
 import com.marketplace.proposal.ProposalStatus;
@@ -28,19 +32,22 @@ public class ContractService {
     private final JobRepository jobRepository;
     private final UserRepository userRepository;
     private final ContractMessageRepository messageRepository;
+    private final LedgerEntryRepository ledgerRepository;
     
     public ContractService(ContractRepository contractRepository,
                           MilestoneRepository milestoneRepository,
                           ProposalRepository proposalRepository,
                           JobRepository jobRepository,
                           UserRepository userRepository,
-                          ContractMessageRepository messageRepository) {
+                          ContractMessageRepository messageRepository,
+                          LedgerEntryRepository ledgerRepository) {
         this.contractRepository = contractRepository;
         this.milestoneRepository = milestoneRepository;
         this.proposalRepository = proposalRepository;
         this.jobRepository = jobRepository;
         this.userRepository = userRepository;
         this.messageRepository = messageRepository;
+        this.ledgerRepository = ledgerRepository;
     }
     
     // Create contract from accepted proposal
@@ -260,6 +267,19 @@ public class ContractService {
         
         milestoneRepository.save(milestone);
         Contract savedContract = contractRepository.save(contract);
+
+        String releaseKey = "milestone-release-" + milestone.getId();
+        if (ledgerRepository.findByIdempotencyKey(releaseKey).isEmpty()) {
+            LedgerEntry entry = new LedgerEntry();
+            entry.setContract(savedContract);
+            entry.setMilestone(milestone);
+            entry.setUser(savedContract.getFreelancer());
+            entry.setEntryType(LedgerEntryType.MILESTONE_RELEASE);
+            entry.setAmount(milestone.getAmount());
+            entry.setIdempotencyKey(releaseKey);
+            entry.setStatus(LedgerStatus.COMPLETED);
+            ledgerRepository.save(entry);
+        }
         
         // Create system message
         createSystemMessage(savedContract, savedContract.getClient(), "Milestone approved: " + milestone.getTitle() + 

@@ -80,7 +80,7 @@
 - [x] Add integration tests against real MySQL using **Testcontainers** (`MySqlIntegrationTest.java` with Flyway + `ddl-auto=validate`).
 
 ### Phase 3: Real Product Features
-- [ ] **Payments (Razorpay test mode)**: Replace the `escrowFunded` boolean with verified webhooks, idempotency keys, and a proper **ledger table** (verify legal/compliance rules before going live with real funds).
+- [x] **Payments (Razorpay test mode)**: Added `V2__ledger.sql`, `LedgerEntry`, `PaymentService` (HMAC-SHA256 webhook verification + idempotency keys), and `PaymentController` (`/api/payments/escrow/{id}`, `/webhook/razorpay`, `/history`, `/withdraw`), wired into `ContractService.approveMilestone`.
 - [ ] **Real-time Chat & Notifications**: Implement Spring WebSocket/STOMP on the backend and replace `socket.io-client` on the frontend with a STOMP client.
 - [ ] **Missing Product Flows**: File uploads (`/api/profile/picture`, contract attachments), email verification, password reset (`/api/auth/forgot-password`, `/reset-password`), search with filters & pagination, and admin dispute handling.
 
