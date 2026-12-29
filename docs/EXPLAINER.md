@@ -110,7 +110,7 @@ Browser (React 18 + Vite)
 - **SDD baseline at repo root (`C:\Freelancer-Job-MarketPlace-SpringBoot-`):** Both `Freelancing_Service/` and `freelancing-frontend/` plus `.github/workflows/ci.yml` live here, so `AGENTS.md`, `spec/`, and `docs/` cover the whole monorepo from one place.
 - **`spec/SPEC.md` reflects actual code first:** Existing PostgreSQL/Flyway/WebSocket/Razorpay implementation is documented as-is; discovered security/config issues are queued in `spec/TASKS.md` rather than silently assumed fixed.
 - **`PLATFORM_FEE` added to `SPEC.md` ahead of `T-004`:** Documents the target ledger entry type for milestone fee deduction so implementation in Phase 0.5 matches the spec.
-- **Two separate Git repositories:** Root (`Freelancer-Job-MarketPlace-SpringBoot-`) tracks backend/spec/docs; nested `freelancing-frontend/` has its own `.git` pointing to `Freelancer-Job-MarketPlace-Frontend`. Note `freelancing-frontend/.env.production` is currently tracked in both repos.
+- **Consolidated to one monorepo:** `Freelancer-Job-MarketPlace-SpringBoot-` tracks both `Freelancing_Service/` and `freelancing-frontend/` (106 regular files). The leftover nested `freelancing-frontend/.git/` folder (old `2026-02-17` snapshot, no missing files on `upgrade`) was moved outside the project as a backup so all PRs, Issues, and CI run in one repo.
 - *(Append new architectural decisions here after each task.)*
 
 ## 5. Self-test interview questions

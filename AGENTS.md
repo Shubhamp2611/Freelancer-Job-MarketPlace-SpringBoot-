@@ -10,7 +10,7 @@ Before writing ANY code, read `spec/SPEC.md` and `spec/TASKS.md` completely.
 4. **Update `docs/EXPLAINER.md` after every task** for each file you created or changed, using the per-file template (`Purpose`, `Key parts`, `Connects to`, `Why it is written this way`, `Check yourself`).
 5. **Run it before saying it works.** Execute `./mvnw test` (in `Freelancing_Service/`), `npm run build` (in `freelancing-frontend/`), or the relevant verification command. Never fabricate test results, coverage, or logs.
 6. **Security & repository hygiene:**
-   - Two separate Git repos exist: the monorepo root (`Freelancer-Job-MarketPlace-SpringBoot-`) and the nested `freelancing-frontend/` (`Freelancer-Job-MarketPlace-Frontend`). Commit backend/spec/docs changes in the root repo and frontend changes in `freelancing-frontend/` without staging `.env*` files.
+   - Single monorepo (`Freelancer-Job-MarketPlace-SpringBoot-`) tracks both `Freelancing_Service/` and `freelancing-frontend/` (plus `spec/`, `docs/`, and `.github/workflows/ci.yml`). Commit all backend, frontend, spec, and docs changes in this single repo without staging `.env*` files.
    - Never read, edit, print, or commit `.env` files or secrets. Only commit placeholder `.env.example` files.
    - Never scan `target/`, `build/`, `node_modules/`, `.git/`, `.venv/`, or lockfiles.
    - Use parameterized JPA/JPQL queries only — no string-built SQL.
