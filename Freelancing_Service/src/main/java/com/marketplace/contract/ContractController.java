@@ -65,18 +65,6 @@ public class ContractController {
         return ResponseEntity.ok(contractService.getMilestones(contractId, userId));
     }
 
-    // PUT: Fund escrow (CLIENT only)
-    @PutMapping("/{contractId}/fund-escrow")
-    public ResponseEntity<ContractResponseDTO> fundEscrow(@PathVariable Long contractId) {
-        if (!securityUtil.isClient()) {
-            return ResponseEntity.status(403).build();
-        }
-        
-        Long clientId = securityUtil.getCurrentUserId();
-        ContractResponseDTO contract = contractService.fundEscrow(contractId, clientId);
-        return ResponseEntity.ok(contract);
-    }
-    
     // PUT: Submit milestone (FREELANCER only)
     @PutMapping("/milestones/{milestoneId}/submit")
     public ResponseEntity<ContractResponseDTO> submitMilestone(

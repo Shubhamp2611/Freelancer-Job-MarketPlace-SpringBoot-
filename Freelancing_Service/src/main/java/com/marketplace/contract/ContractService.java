@@ -181,8 +181,14 @@ public class ContractService {
         if (contract.getStatus() != ContractStatus.ACTIVE) {
             throw new RuntimeException("Cannot fund escrow for a non-active contract");
         }
-        
-        // In real implementation, integrate with payment gateway
+
+        // Defense-in-depth: require a COMPLETED ESCROW_HOLD ledger entry
+        LedgerEntry holdEntry = ledgerRepository.findByIdempotencyKey("escrow-hold-" + contractId)
+                .orElseThrow(() -> new IllegalStateException("Escrow cannot be funded without a verified payment"));
+        if (holdEntry.getStatus() != LedgerStatus.COMPLETED) {
+            throw new IllegalStateException("Escrow payment is not completed");
+        }
+
         contract.setEscrowFunded(true);
         contract.setEscrowFundedAt(LocalDateTime.now());
         contract.setAmountInEscrow(contract.getTotalAmount());

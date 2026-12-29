@@ -12,9 +12,12 @@ export const contractAPI = {
   getContractById: (contractId) => 
     axiosInstance.get(`/contracts/${contractId}`),
   
-  // Fund escrow - CORRECT THE ENDPOINT NAME
-  fundEscrow: (contractId) => 
-    axiosInstance.put(`/contracts/${contractId}/fund-escrow`),  // Changed from /fund to /fund-escrow
+  // Initiate escrow order via PaymentController (funding completes via /verify or Razorpay webhook)
+  fundEscrow: (contractId) =>
+    axiosInstance.post(`/payments/escrow/${contractId}`),
+
+  verifyEscrow: (contractId, payload) =>
+    axiosInstance.post(`/payments/escrow/${contractId}/verify`, payload),
   
   // Complete contract - CORRECT THE ENDPOINT
   completeContract: (contractId, rating, review) => 

@@ -14,8 +14,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.marketplace.security.SecurityUtil;
 import com.marketplace.user.User;
 
@@ -25,12 +23,10 @@ public class PaymentController {
 
     private final PaymentService paymentService;
     private final SecurityUtil securityUtil;
-    private final ObjectMapper objectMapper;
 
-    public PaymentController(PaymentService paymentService, SecurityUtil securityUtil, ObjectMapper objectMapper) {
+    public PaymentController(PaymentService paymentService, SecurityUtil securityUtil) {
         this.paymentService = paymentService;
         this.securityUtil = securityUtil;
-        this.objectMapper = objectMapper;
     }
 
     @PostMapping("/escrow/{contractId}")
@@ -39,14 +35,25 @@ public class PaymentController {
         return ResponseEntity.ok(paymentService.initiateEscrowPayment(contractId, clientId));
     }
 
+    @PostMapping("/escrow/{contractId}/verify")
+    public ResponseEntity<Map<String, Object>> verifyEscrow(
+            @PathVariable Long contractId,
+            @RequestBody Map<String, String> payload) {
+        Long clientId = securityUtil.getCurrentUserId();
+        return ResponseEntity.ok(paymentService.verifyEscrowPayment(
+                contractId,
+                clientId,
+                payload.get("razorpayOrderId"),
+                payload.get("razorpayPaymentId"),
+                payload.get("razorpaySignature")
+        ));
+    }
+
     @PostMapping("/webhook/razorpay")
     public ResponseEntity<Map<String, String>> razorpayWebhook(
             @RequestBody String rawPayload,
-            @RequestHeader(value = "X-Razorpay-Signature", required = false) String signature) throws Exception {
-        JsonNode root = objectMapper.readTree(rawPayload);
-        long contractId = root.path("contractId").asLong();
-        String paymentId = root.path("paymentId").asText("pay_test");
-        paymentService.handleRazorpayWebhook(rawPayload, signature, contractId, paymentId);
+            @RequestHeader(value = "X-Razorpay-Signature", required = false) String signature) {
+        paymentService.handleRazorpayWebhook(rawPayload, signature);
         return ResponseEntity.ok(Map.of("status", "ok"));
     }
 

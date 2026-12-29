@@ -8,9 +8,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
+import java.util.HexFormat;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
@@ -20,6 +25,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -28,6 +34,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.marketplace.payment.RazorpayGateway;
+
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 
 @Testcontainers
 @SpringBootTest(properties = {
@@ -35,6 +46,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
         "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect",
         "spring.flyway.enabled=true",
         "jwt.secret=test-secret-key-that-is-at-least-32-characters-long-123456",
+        "razorpay.key-id=rzp_test_key",
+        "razorpay.key-secret=rzp_test_secret_123456",
         "razorpay.webhook-secret=test_webhook_secret_123"
 })
 @AutoConfigureMockMvc
@@ -49,6 +62,15 @@ class PostgresIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @MockitoBean
+    private RazorpayGateway razorpayGateway;
+
+    private static String hmacSha256(String payload, String secret) throws Exception {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        return HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
+    }
 
     private String registerAndGetToken(String name, String email, String role) throws Exception {
         String body = String.format(
@@ -128,7 +150,23 @@ class PostgresIntegrationTest {
                 .andReturn();
         long milestoneId = objectMapper.readTree(msRes.getResponse().getContentAsString()).get(0).get("id").asLong();
 
-        mockMvc.perform(put("/api/contracts/" + contractId + "/fund-escrow")
+        when(razorpayGateway.createOrder(anyLong(), anyString(), anyString())).thenReturn("order_pg_" + contractId);
+        MvcResult initRes = mockMvc.perform(post("/api/payments/escrow/" + contractId)
+                        .header("Authorization", "Bearer " + clientToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        String orderId = objectMapper.readTree(initRes.getResponse().getContentAsString()).get("orderId").asText();
+
+        String webhookPayload = String.format(
+                "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_pg_%d\",\"order_id\":\"%s\",\"amount\":50000,\"currency\":\"INR\",\"status\":\"captured\"}}}}",
+                contractId, orderId);
+        mockMvc.perform(post("/api/payments/webhook/razorpay")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Razorpay-Signature", hmacSha256(webhookPayload, "test_webhook_secret_123"))
+                        .content(webhookPayload))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/contracts/" + contractId)
                         .header("Authorization", "Bearer " + clientToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.escrowFunded").value(true));

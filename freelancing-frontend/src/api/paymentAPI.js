@@ -1,9 +1,13 @@
 import axiosInstance from './axiosConfig';
 
 export const paymentAPI = {
-  // Fund contract escrow (delegates to ContractController)
+  // Initiate Razorpay escrow order
   createEscrowPayment: (contractId) =>
-    axiosInstance.put(`/contracts/${contractId}/fund-escrow`),
+    axiosInstance.post(`/payments/escrow/${contractId}`),
+
+  // Verify Razorpay checkout payment
+  verifyEscrowPayment: (contractId, payload) =>
+    axiosInstance.post(`/payments/escrow/${contractId}/verify`, payload),
 
   // Approve & release milestone payment (delegates to ContractController)
   releaseMilestone: (contractId, milestoneId, feedback) =>

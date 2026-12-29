@@ -3,6 +3,7 @@ package com.marketplace.payment;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -11,12 +12,16 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.marketplace.contract.Contract;
 import com.marketplace.contract.ContractRepository;
 import com.marketplace.contract.ContractService;
+import com.marketplace.contract.ContractStatus;
 import com.marketplace.contract.Milestone;
 import com.marketplace.user.User;
 
@@ -29,33 +34,68 @@ public class PaymentService {
     private final LedgerEntryRepository ledgerRepository;
     private final ContractRepository contractRepository;
     private final ContractService contractService;
+    private final RazorpayGateway razorpayGateway;
+    private final ObjectMapper objectMapper;
+    private final Environment environment;
+    private final String keyId;
+    private final String keySecret;
     private final String webhookSecret;
+    private final String currency;
 
     public PaymentService(LedgerEntryRepository ledgerRepository,
                           ContractRepository contractRepository,
                           ContractService contractService,
-                          @Value("${razorpay.webhook-secret:}") String webhookSecret) {
+                          RazorpayGateway razorpayGateway,
+                          ObjectMapper objectMapper,
+                          Environment environment,
+                          @Value("${razorpay.key-id:}") String keyId,
+                          @Value("${razorpay.key-secret:}") String keySecret,
+                          @Value("${razorpay.webhook-secret:}") String webhookSecret,
+                          @Value("${razorpay.currency:INR}") String currency) {
         this.ledgerRepository = ledgerRepository;
         this.contractRepository = contractRepository;
         this.contractService = contractService;
+        this.razorpayGateway = razorpayGateway;
+        this.objectMapper = objectMapper;
+        this.environment = environment;
+        this.keyId = keyId;
+        this.keySecret = keySecret;
         this.webhookSecret = webhookSecret;
+        this.currency = currency;
     }
 
     public Map<String, Object> initiateEscrowPayment(Long contractId, Long clientId) {
+        boolean isDev = isDevProfile();
+        boolean hasKeys = keyId != null && !keyId.isBlank() && keySecret != null && !keySecret.isBlank();
+        if (!hasKeys && !isDev) {
+            throw new IllegalStateException("Razorpay keys are not configured");
+        }
+
         Contract contract = contractRepository.findById(contractId)
                 .orElseThrow(() -> new RuntimeException("Contract not found"));
         if (!contract.getClient().getId().equals(clientId)) {
             throw new AccessDeniedException("Only the contract client can initiate escrow payment");
         }
-        String key = "escrow-init-" + contractId;
-        LedgerEntry entry = ledgerRepository.findByIdempotencyKey(key).orElseGet(() -> {
+        if (contract.getStatus() != ContractStatus.ACTIVE) {
+            throw new RuntimeException("Cannot initiate escrow for a non-active contract");
+        }
+        if (Boolean.TRUE.equals(contract.getEscrowFunded())) {
+            throw new RuntimeException("Escrow is already funded");
+        }
+
+        String initKey = "escrow-init-" + contractId;
+        LedgerEntry entry = ledgerRepository.findByIdempotencyKey(initKey).orElseGet(() -> {
+            long amountPaise = toPaise(contract.getTotalAmount());
+            String orderId = hasKeys
+                    ? razorpayGateway.createOrder(amountPaise, currency, "contract_" + contractId)
+                    : "order_test_" + contractId;
             LedgerEntry e = new LedgerEntry();
             e.setContract(contract);
             e.setUser(contract.getClient());
             e.setEntryType(LedgerEntryType.ESCROW_HOLD);
             e.setAmount(contract.getTotalAmount());
-            e.setIdempotencyKey(key);
-            e.setProviderReference("order_test_" + contractId);
+            e.setIdempotencyKey(initKey);
+            e.setProviderReference(orderId);
             e.setStatus(LedgerStatus.PENDING);
             return ledgerRepository.save(e);
         });
@@ -63,29 +103,95 @@ public class PaymentService {
                 "contractId", contractId,
                 "orderId", entry.getProviderReference(),
                 "amount", entry.getAmount(),
+                "currency", currency,
                 "status", entry.getStatus().name()
         );
     }
 
-    public void handleRazorpayWebhook(String rawPayload, String signature, Long contractId, String paymentId) {
+    public Map<String, Object> verifyEscrowPayment(Long contractId, Long clientId,
+                                                    String orderId, String paymentId, String signature) {
+        if (keyId == null || keyId.isBlank() || keySecret == null || keySecret.isBlank()) {
+            throw new IllegalStateException("Razorpay keys are not configured");
+        }
+        Contract contract = contractRepository.findByIdForUpdate(contractId)
+                .orElseThrow(() -> new RuntimeException("Contract not found"));
+        if (!contract.getClient().getId().equals(clientId)) {
+            throw new AccessDeniedException("Only the contract client can verify escrow payment");
+        }
+
+        LedgerEntry pendingOrder = ledgerRepository.findByProviderReference(orderId)
+                .orElseThrow(() -> new AccessDeniedException("Unknown Razorpay order"));
+        if (!pendingOrder.getContract().getId().equals(contractId)) {
+            throw new AccessDeniedException("Order does not belong to this contract");
+        }
+
+        if (signature == null || !verifyHmacSha256(orderId + "|" + paymentId, signature, keySecret)) {
+            throw new AccessDeniedException("Invalid Razorpay payment signature");
+        }
+
+        RazorpayGateway.RazorpayPayment payment = razorpayGateway.fetchPayment(paymentId);
+        if (!"captured".equalsIgnoreCase(payment.status())) {
+            throw new RuntimeException("Payment is not captured");
+        }
+        if (!orderId.equals(payment.orderId())
+                || toPaise(contract.getTotalAmount()) != payment.amountPaise()
+                || !currency.equalsIgnoreCase(payment.currency())) {
+            throw new IllegalArgumentException("Razorpay payment details do not match contract order");
+        }
+
+        completeEscrowFunding(contract, paymentId);
+        return Map.of("contractId", contractId, "escrowFunded", true, "paymentId", paymentId);
+    }
+
+    public void handleRazorpayWebhook(String rawPayload, String signature) {
         if (webhookSecret == null || webhookSecret.isBlank()) {
             throw new IllegalStateException("razorpay.webhook-secret is not configured");
         }
         if (signature == null || !verifyHmacSha256(rawPayload, signature, webhookSecret)) {
             throw new AccessDeniedException("Invalid Razorpay webhook signature");
         }
-        Contract contract = contractRepository.findById(contractId)
+
+        JsonNode root;
+        try {
+            root = objectMapper.readTree(rawPayload);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Invalid webhook JSON");
+        }
+
+        String event = root.path("event").asText("");
+        JsonNode paymentEntity = root.path("payload").path("payment").path("entity");
+        String status = paymentEntity.path("status").asText("");
+        if (!"payment.captured".equals(event) || !"captured".equalsIgnoreCase(status)) {
+            return; // Ignore non-captured events (e.g. failed, authorized)
+        }
+
+        String orderId = paymentEntity.path("order_id").asText("");
+        String paymentId = paymentEntity.path("id").asText("");
+        long amountPaise = paymentEntity.path("amount").asLong(-1);
+        String eventCurrency = paymentEntity.path("currency").asText("");
+
+        LedgerEntry pendingOrder = ledgerRepository.findByProviderReference(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown Razorpay order: " + orderId));
+
+        Contract contract = contractRepository.findByIdForUpdate(pendingOrder.getContract().getId())
                 .orElseThrow(() -> new RuntimeException("Contract not found"));
 
-        String holdKey = "escrow-hold-" + contractId;
-        if (ledgerRepository.findByIdempotencyKey(holdKey).isPresent()) {
-            return; // Idempotent: already processed
+        if (toPaise(contract.getTotalAmount()) != amountPaise || !currency.equalsIgnoreCase(eventCurrency)) {
+            throw new IllegalArgumentException("Webhook amount or currency does not match contract order");
         }
-        if (!Boolean.TRUE.equals(contract.getEscrowFunded())) {
-            contractService.fundEscrow(contractId, contract.getClient().getId());
+
+        completeEscrowFunding(contract, paymentId);
+    }
+
+    private void completeEscrowFunding(Contract contract, String paymentId) {
+        String holdKey = "escrow-hold-" + contract.getId();
+        if (ledgerRepository.findByIdempotencyKey(holdKey).isPresent()
+                || Boolean.TRUE.equals(contract.getEscrowFunded())) {
+            return; // Idempotent: concurrent /verify + webhook or duplicate webhook succeeds once
         }
         recordEntry(contract, null, contract.getClient(), LedgerEntryType.ESCROW_HOLD,
                 contract.getTotalAmount(), holdKey, paymentId, LedgerStatus.COMPLETED);
+        contractService.fundEscrow(contract.getId(), contract.getClient().getId());
     }
 
     public void recordMilestoneRelease(Contract contract, Milestone milestone) {
@@ -132,6 +238,14 @@ public class PaymentService {
             w.setStatus(LedgerStatus.COMPLETED);
             return ledgerRepository.save(w);
         });
+    }
+
+    private boolean isDevProfile() {
+        return Arrays.asList(environment.getActiveProfiles()).contains("dev");
+    }
+
+    static long toPaise(BigDecimal amount) {
+        return amount.multiply(new BigDecimal("100")).longValueExact();
     }
 
     private void recordEntry(Contract contract, Milestone milestone, User user, LedgerEntryType type,

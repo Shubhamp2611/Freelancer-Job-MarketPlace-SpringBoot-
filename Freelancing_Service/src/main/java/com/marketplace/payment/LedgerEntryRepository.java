@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> {
     Optional<LedgerEntry> findByIdempotencyKey(String idempotencyKey);
+    Optional<LedgerEntry> findByProviderReference(String providerReference);
     List<LedgerEntry> findByUserIdOrderByCreatedAtDesc(Long userId);
     List<LedgerEntry> findByContractIdOrderByCreatedAtAsc(Long contractId);
 }

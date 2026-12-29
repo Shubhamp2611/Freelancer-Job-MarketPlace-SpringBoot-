@@ -6,16 +6,28 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
+import java.util.HexFormat;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.marketplace.payment.RazorpayGateway;
+
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:hiringflowdb;DB_CLOSE_DELAY=-1;NON_KEYWORDS=USER",
@@ -26,7 +38,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
         "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
         "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
         "spring.flyway.enabled=false",
-        "jwt.secret=test-secret-key-that-is-at-least-32-characters-long-123456"
+        "jwt.secret=test-secret-key-that-is-at-least-32-characters-long-123456",
+        "razorpay.key-id=rzp_test_key",
+        "razorpay.key-secret=rzp_test_secret_123456",
+        "razorpay.webhook-secret=test_webhook_secret_123"
 })
 @AutoConfigureMockMvc
 class HiringFlowAndSecurityTest {
@@ -36,6 +51,15 @@ class HiringFlowAndSecurityTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @MockitoBean
+    private RazorpayGateway razorpayGateway;
+
+    private static String hmacSha256(String payload, String secret) throws Exception {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        return HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
+    }
 
     private String registerAndGetToken(String name, String email, String role) throws Exception {
         String body = String.format(
@@ -149,8 +173,24 @@ class HiringFlowAndSecurityTest {
                         .param("deliverables", "https://github.com/example/repo"))
                 .andExpect(status().isBadRequest());
 
-        // 5. Client A funds escrow -> milestone becomes IN_PROGRESS
-        mockMvc.perform(put("/api/contracts/" + contractId + "/fund-escrow")
+        // 5. Client A initiates escrow order & funds via signed Razorpay captured webhook
+        when(razorpayGateway.createOrder(anyLong(), anyString(), anyString())).thenReturn("order_rzp_" + contractId);
+        MvcResult initRes = mockMvc.perform(post("/api/payments/escrow/" + contractId)
+                        .header("Authorization", "Bearer " + clientAToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        String orderId = objectMapper.readTree(initRes.getResponse().getContentAsString()).get("orderId").asText();
+
+        String webhookPayload = String.format(
+                "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_hf_%d\",\"order_id\":\"%s\",\"amount\":100000,\"currency\":\"INR\",\"status\":\"captured\"}}}}",
+                contractId, orderId);
+        mockMvc.perform(post("/api/payments/webhook/razorpay")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Razorpay-Signature", hmacSha256(webhookPayload, "test_webhook_secret_123"))
+                        .content(webhookPayload))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/contracts/" + contractId)
                         .header("Authorization", "Bearer " + clientAToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.escrowFunded").value(true));
