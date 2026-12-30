@@ -79,7 +79,7 @@ const ContractDetails = () => {
       await payEscrowWithRazorpay(id, contract.title);
       await fetchContractDetails();
     } catch (err) {
-      setError(err.message || err.response?.data?.message || 'Failed to fund escrow');
+      setError(err.response?.data?.message || err.message || 'Failed to fund escrow');
     } finally {
       setFunding(false);
     }
@@ -216,7 +216,10 @@ const ContractDetails = () => {
                   <strong>Start Date:</strong> {new Date(contract.startDate).toLocaleDateString()}
                 </Typography>
                 <Typography variant="body2">
-                  <strong>Expected Completion:</strong> {new Date(contract.expectedCompletionDate).toLocaleDateString()}
+                  <strong>Expected Completion:</strong>{' '}
+                  {contract.deadline || contract.endDate
+                    ? new Date(contract.deadline || contract.endDate).toLocaleDateString()
+                    : '—'}
                 </Typography>
                 <Typography variant="body2">
                   <strong>Created:</strong> {new Date(contract.createdAt).toLocaleDateString()}

@@ -107,11 +107,11 @@ Browser (React 18 + Vite)
 - Check yourself: Why must `/verify` run on the backend instead of trusting `handler(response)` in the browser alone?
 
 ### freelancing-frontend/src/api/axiosConfig.js
-- Purpose: Shared Axios client with base URL, Bearer token injection, duplicate request cancellation, and single `401` refresh-token retry.
-- Key parts: request interceptor (`AbortController` map + `Authorization` header), response interceptor (refresh retry on `401`, logout redirect on failure).
-- Connects to: All `src/api/*API.js` modules, `AuthController` (`/api/auth/refresh-token`).
+- Purpose: Shared Axios client with base URL, Bearer token injection, and single `401` refresh-token retry.
+- Key parts: request interceptor (`Authorization` header), response interceptor (refresh retry on `401`, logout redirect on failure). Removed the global duplicate-request `AbortController` map because it cancelled legitimate React 18 StrictMode double-mounts and triggered false error banners on `200 OK` pages.
+- Connects to: All `src/api/*API.js` modules, `AuthController` (`/api/auth/refresh-token`), `authSlice.js` (now stores/clears `refreshToken` on login/register/logout).
 - Why it is written this way: Centralizes auth headers and token refresh so individual pages don't duplicate retry/logout logic.
-- Check yourself: Why does the interceptor check `!originalRequest._retry && !originalRequest.url?.includes('/auth/')`?
+- Check yourself: Why does the interceptor check `!originalRequest._retry && !originalRequest.url?.includes('/auth/')`? Why did unconditional duplicate-request cancellation break React StrictMode?
 
 ### freelancing-frontend/src/App.js
 - Purpose: Top-level provider composition (Redux, Theme, Notification, React Query) and React Router route definitions with role guards.

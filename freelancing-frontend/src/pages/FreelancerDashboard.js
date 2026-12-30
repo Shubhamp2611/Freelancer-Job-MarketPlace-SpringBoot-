@@ -337,7 +337,7 @@ const JobCard = ({ job, navigate }) => {
             endIcon={<ArrowForward sx={{ fontSize: 14 }} />}
             onClick={(e) => {
               e.stopPropagation();
-              navigate(`/jobs/${job.id}/apply`);
+              navigate(`/jobs/${job.id}/propose`);
             }}
             sx={{ 
               color: '#818CF8', 

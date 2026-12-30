@@ -58,7 +58,7 @@ const EscrowPayment = () => {
       setTimeout(() => navigate(`/contracts/${contractId}`), 1200);
     } catch (err) {
       console.error('Error funding escrow:', err);
-      setError(err.message || err.response?.data?.message || 'Failed to process payment');
+      setError(err.response?.data?.message || err.message || 'Failed to process payment');
     } finally {
       setLoading(false);
     }

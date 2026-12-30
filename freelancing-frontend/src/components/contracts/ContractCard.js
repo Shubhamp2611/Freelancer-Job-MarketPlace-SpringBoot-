@@ -139,7 +139,7 @@ const ContractCard = ({ contract, userRole }) => {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <CalendarToday fontSize="small" color="action" />
             <Typography variant="body2">
-              Deadline: {new Date(contract.deadline).toLocaleDateString()}
+              Deadline: {contract.deadline ? new Date(contract.deadline).toLocaleDateString() : '—'}
             </Typography>
           </Box>
           

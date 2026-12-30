@@ -10,10 +10,6 @@ const axiosInstance = axios.create({
   timeout: 10000,
 });
 
-// Request deduplication cache
-const requestCache = new Map();
-const requestControllers = new Map();
-
 // Request interceptor
 axiosInstance.interceptors.request.use(
   (config) => {
@@ -21,21 +17,6 @@ axiosInstance.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    
-    // Create unique request key
-    const requestKey = `${config.method}-${config.url}-${JSON.stringify(config.params || {})}`;
-    
-    // Cancel duplicate requests
-    if (requestControllers.has(requestKey)) {
-      const previousController = requestControllers.get(requestKey);
-      previousController.abort();
-    }
-    
-    // Create new abort controller for this request
-    const controller = new AbortController();
-    config.signal = controller.signal;
-    requestControllers.set(requestKey, controller);
-    
     return config;
   },
   (error) => {
@@ -46,18 +27,8 @@ axiosInstance.interceptors.request.use(
 
 // Response interceptor
 axiosInstance.interceptors.response.use(
-  (response) => {
-    const requestKey = `${response.config.method}-${response.config.url}-${JSON.stringify(response.config.params || {})}`;
-    requestControllers.delete(requestKey);
-    return response;
-  },
+  (response) => response,
   async (error) => {
-    // Don't treat aborted requests as errors
-    if (axios.isCancel(error)) {
-      console.log('Previous request cancelled:', error.message);
-      return Promise.reject(error);
-    }
-    
     // Log error for debugging
     console.error('API Error:', {
       url: error.config?.url,
@@ -65,12 +36,6 @@ axiosInstance.interceptors.response.use(
       data: error.response?.data,
       message: error.message
     });
-    
-    // Clean up request controller
-    if (error.config) {
-      const requestKey = `${error.config.method}-${error.config.url}-${JSON.stringify(error.config.params || {})}`;
-      requestControllers.delete(requestKey);
-    }
     
     // Handle 429 Too Many Requests with retry
     if (error.response?.status === 429) {

@@ -55,7 +55,7 @@ const FundEscrow = () => {
       setSuccess('Escrow funded and verified by server.');
       setTimeout(() => navigate(`/contracts/${id}`), 1200);
     } catch (err) {
-      setError(err.message || err.response?.data?.message || 'Failed to fund escrow');
+      setError(err.response?.data?.message || err.message || 'Failed to fund escrow');
     } finally {
       setFunding(false);
     }

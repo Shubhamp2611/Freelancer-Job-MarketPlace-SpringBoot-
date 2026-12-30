@@ -32,7 +32,9 @@ After EVERY task: update `docs/EXPLAINER.md`, run the relevant check, and commit
 - [ ] **T-104 Auth hardening.** Check `AuthService.register()` default role behavior (`USER` vs requiring `CLIENT | FREELANCER`), prevent `forgotPassword` from enumerating missing accounts (`"sent if account exists"` should not throw 400 when email is absent), and consider documenting/wiring mail delivery if desired.
   Done when: unknown email on `/forgot-password` returns the same `200` generic message as a known email.
 - [ ] **T-105 Deduplicate milestone ledger write.** Route `ContractService.approveMilestone()` through `PaymentService.recordMilestoneRelease()` (or a shared ledger helper to avoid circular beans) so ledger recording lives in one place.
-  Done when: milestone approval still writes one idempotent `MILESTONE_RELEASE` entry with zero circular dependency errors.
+  Done when: milestone approval still writes one idempotent `MILESTONE_RELEASE` entry (plus `PLATFORM_FEE`) with zero circular dependency errors.
+- [ ] **T-106 Payment lock, password validation & config alignment.** Move `razorpayGateway.fetchPayment()` outside the `Contract` row lock in `PaymentService.verifyEscrowPayment()` (and add `RestClient` HTTP timeouts), add `@Size(min = 8)` to `RegistrationRequest.password`, fall back `deadline` to `dueDate` in `ContractService.createContract()`, and fix `render.yaml` `healthCheckPath` from `/api/health` to `/actuator/health`.
+  Done when: tests cover short password rejection (`400`), `dueDate`-only contract creation populating `deadline`, and `verifyEscrowPayment` passes `RazorpayEscrowSecurityTest`.
 
 **REVIEW GATE 1 — backend hardening.** Human reviews diffs, runs API checks, reads updated `docs/EXPLAINER.md`.
 
@@ -47,10 +49,10 @@ After EVERY task: update `docs/EXPLAINER.md`, run the relevant check, and commit
 **REVIEW GATE 2 — tests green.**
 
 ## Phase 3 — Frontend Alignment & Polish
-- [ ] **T-301 Verify API contract alignment.** Confirm frontend API wrappers (`src/api/*.js`) match backend endpoints, HTTP methods, and error shapes (`message` field), especially `axiosConfig.js` refresh retry and `paymentAPI.js`.
-  Done when: zero mismatched endpoint paths or broken error reads in `src/api/`.
-- [ ] **T-302 End-to-end UI flow check.** Verify role guards, loading/error/empty states, and UX across: Register/Login -> Job Post -> Search -> Proposal -> Accept -> Contract -> Escrow -> Submit/Approve Milestone -> STOMP Chat -> Complete/Review -> Dispute/Admin Resolve.
-  Done when: all flows work cleanly in the browser against the local backend.
+- [ ] **T-301 Verify API contract alignment & fix known UI blockers.** Fix `MilestoneTracker.js` React Query v5 syntax, `authAPI.refreshToken` `Content-Type: text/plain`, `authAPI.logout` clearing `refreshToken`, remaining `ContractDetails.js` DTO field names (`description`, `clientName`/`freelancerName`), `testConnection.js` (`/actuator/health`), `$` vs `₹` currency consistency, and blocking `alert()` calls.
+  Done when: zero mismatched endpoint paths, React Query crashes, or broken error reads remain in `src/`.
+- [ ] **T-302 Wire missing real UI features & end-to-end flow check.** Wire `stompClient.js` live contract chat into `ContractDetails.js`, replace mocked data in `AdminDashboard.js` with `adminAPI`, wire dispute raise/resolve + profile picture upload + `/reset-password`, remove hardcoded mock dashboard stats, and verify the full flow in the browser.
+  Done when: all flows work cleanly in the browser against the local backend with zero console errors.
 
 **REVIEW GATE 3 — end-to-end demo in the browser.**
 
