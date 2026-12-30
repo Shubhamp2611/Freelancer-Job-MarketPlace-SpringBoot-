@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -16,34 +16,61 @@ import {
 } from '@mui/material';
 import { Payment as PaymentIcon, Security as SecurityIcon, Verified as VerifiedIcon } from '@mui/icons-material';
 import { contractAPI } from '../../api/contractAPI';
+import { payEscrowWithRazorpay } from '../../utils/razorpayCheckout';
 
 const steps = ['Review Contract', 'Fund Escrow', 'Work Begins'];
 
 const EscrowPayment = () => {
   const { contractId } = useParams();
   const navigate = useNavigate();
+  const [contract, setContract] = useState(null);
+  const [fetching, setFetching] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [success, setSuccess] = useState(null);
   const [activeStep, setActiveStep] = useState(1);
+
+  useEffect(() => {
+    contractAPI.getContractById(contractId)
+      .then((res) => {
+        setContract(res.data);
+        if (res.data?.escrowFunded) setActiveStep(2);
+      })
+      .catch(() => setError('Failed to load contract details'))
+      .finally(() => setFetching(false));
+  }, [contractId]);
 
   const handlePayment = async () => {
     setLoading(true);
     setError(null);
-    
+    setSuccess(null);
+
     try {
-      await contractAPI.fundEscrow(contractId);
+      await payEscrowWithRazorpay(contractId, contract?.title);
+      const { data: refreshed } = await contractAPI.getContractById(contractId);
+      setContract(refreshed);
+      if (!refreshed?.escrowFunded) {
+        setError('Payment received but escrow confirmation is pending. Refresh shortly.');
+        return;
+      }
       setActiveStep(2);
-      // Simulate API delay
-      setTimeout(() => {
-        navigate(`/contracts/${contractId}`);
-      }, 1500);
+      setSuccess('Escrow funded and verified by server.');
+      setTimeout(() => navigate(`/contracts/${contractId}`), 1200);
     } catch (err) {
       console.error('Error funding escrow:', err);
-      setError(err.response?.data?.message || 'Failed to process payment');
+      setError(err.message || err.response?.data?.message || 'Failed to process payment');
     } finally {
       setLoading(false);
     }
   };
+
+  if (fetching) {
+    return (
+      <Box sx={{ textAlign: 'center', mt: 6 }}>
+        <CircularProgress />
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ maxWidth: 800, mx: 'auto', mt: 4 }}>
@@ -69,28 +96,29 @@ const EscrowPayment = () => {
         </Stepper>
         
         {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
+        {success && <Alert severity="success" sx={{ mb: 3 }}>{success}</Alert>}
         
         <Card variant="outlined" sx={{ mb: 3 }}>
           <CardContent>
             <Typography variant="h6" gutterBottom>
-              Payment Summary
+              Payment Summary{contract?.title ? ` — ${contract.title}` : ''}
             </Typography>
             
             <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-              <Typography>Contract Amount:</Typography>
-              <Typography fontWeight="bold">$500.00</Typography>
+              <Typography>Total Contract Escrow:</Typography>
+              <Typography fontWeight="bold">₹{contract?.totalAmount ?? '—'}</Typography>
             </Box>
             
             <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-              <Typography>Platform Fee (10%):</Typography>
-              <Typography color="text.secondary">$50.00</Typography>
+              <Typography>Platform Fee (10%, deducted on release):</Typography>
+              <Typography color="text.secondary">₹{contract?.platformFee ?? '—'}</Typography>
             </Box>
             
             <Divider sx={{ my: 2 }} />
             
             <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
               <Typography variant="h6">Total to Pay:</Typography>
-              <Typography variant="h6" color="primary">$550.00</Typography>
+              <Typography variant="h6" color="primary">₹{contract?.totalAmount ?? '—'}</Typography>
             </Box>
           </CardContent>
         </Card>
@@ -139,7 +167,7 @@ const EscrowPayment = () => {
           variant="contained"
           startIcon={loading ? <CircularProgress size={20} /> : <PaymentIcon />}
           onClick={handlePayment}
-          disabled={loading}
+          disabled={loading || !contract || contract.escrowFunded}
           sx={{
             background: 'linear-gradient(45deg, #1976d2, #2196f3)',
             py: 1.5,
@@ -147,7 +175,11 @@ const EscrowPayment = () => {
             borderRadius: 2
           }}
         >
-          {loading ? 'Processing...' : 'Pay Securely $550.00'}
+          {contract?.escrowFunded
+            ? 'Escrow Already Funded'
+            : loading
+              ? 'Processing...'
+              : `Pay Securely ₹${contract?.totalAmount ?? ''}`}
         </Button>
         
         <Button

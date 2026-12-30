@@ -87,7 +87,7 @@ Browser (React 18 + Vite)
 
 ### Freelancing_Service/src/main/java/com/marketplace/payment/PaymentService.java
 - Purpose: Coordinates Razorpay escrow orders, HMAC-SHA256 verification/webhooks, ledger entries, and race-safe freelancer withdrawals.
-- Key parts: `initiateEscrowPayment`, `verifyEscrowPayment`, `handleRazorpayWebhook`, `completeEscrowFunding`, `recordMilestoneRelease`, `withdraw` (locks user row via `UserRepository.findByIdForUpdate`), `verifyHmacSha256`, `toPaise`.
+- Key parts: `initiateEscrowPayment` (also returns public `keyId` for Checkout), `verifyEscrowPayment`, `handleRazorpayWebhook`, `completeEscrowFunding`, `recordMilestoneRelease`, `withdraw` (locks user row via `UserRepository.findByIdForUpdate`), `verifyHmacSha256`, `toPaise`.
 - Connects to: `PaymentController`, `RazorpayGateway`, `UserRepository`, `LedgerEntryRepository`, `ContractRepository`, `ContractService`.
 - Why it is written this way: `MessageDigest.isEqual` prevents timing attacks on HMAC comparisons; unique `idempotency_key` + `findByIdForUpdate` makes concurrent `/verify` and webhook deliveries execute once; locking the `User` row in `withdraw` prevents two concurrent withdrawals with different `Idempotency-Key`s from double-spending.
 - Check yourself: What happens if Razorpay sends the exact same `payment.captured` webhook twice? What race condition did locking the `User` row in `withdraw()` fix?
@@ -98,6 +98,13 @@ Browser (React 18 + Vite)
 - Connects to: `SecurityUtil`, `UserRepository`, `UserProfileDTO`.
 - Why it is written this way: Returns `UserProfileDTO` so password hashes are never serialized.
 - Check yourself: Why is checking only `file.getContentType()` insufficient for upload security?
+
+### freelancing-frontend/src/utils/razorpayCheckout.js
+- Purpose: Shared client helper that creates a server-side Razorpay order, opens Checkout, and resolves **only** after `POST /api/payments/escrow/{id}/verify` confirms `escrowFunded === true`.
+- Key parts: `payEscrowWithRazorpay(contractId, description)` — calls `paymentAPI.createEscrowPayment`, checks `keyId` (from server or `VITE_RAZORPAY_KEY_ID`) + `orderId` + `window.Razorpay`, handles `handler`, `modal.ondismiss`, and `payment.failed` with a `settled` guard.
+- Connects to: `FundEscrow.js`, `EscrowPayment.js`, `ContractDetails.js`, `paymentAPI.js`, `index.html` (Razorpay script), `PaymentController`.
+- Why it is written this way: Eliminated three duplicate fake "Escrow funded" flows and guarantees UI never shows success before server-side HMAC + Razorpay API confirmation.
+- Check yourself: Why must `/verify` run on the backend instead of trusting `handler(response)` in the browser alone?
 
 ### freelancing-frontend/src/api/axiosConfig.js
 - Purpose: Shared Axios client with base URL, Bearer token injection, duplicate request cancellation, and single `401` refresh-token retry.

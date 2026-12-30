@@ -17,7 +17,7 @@ After EVERY task: update `docs/EXPLAINER.md`, run the relevant check, and commit
   Done when: a test shows a freelancer can't withdraw more than their earnings, and a `PLATFORM_FEE` entry is recorded.
 - [x] **T-005 Check admin refunds after a partial release.**
   Done when: a test shows released money is never refunded.
-- [ ] **T-006 Wire Razorpay test Checkout and `/verify` into the UI.**
+- [x] **T-006 Wire Razorpay test Checkout and `/verify` into the UI.**
   Done when: success shows only after the server confirms funding.
 
 **REVIEW GATE 0: human makes a test-mode payment in the browser.**

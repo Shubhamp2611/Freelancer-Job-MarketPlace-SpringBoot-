@@ -34,6 +34,7 @@ import {
   RateReview,
 } from '@mui/icons-material';
 import { contractAPI } from '../../api/contractAPI';
+import { payEscrowWithRazorpay } from '../../utils/razorpayCheckout';
 
 const ContractDetails = () => {
   const { id } = useParams();
@@ -47,7 +48,12 @@ const ContractDetails = () => {
   const [review, setReview] = useState('');
   const [completionDialogOpen, setCompletionDialogOpen] = useState(false);
   
-  const user = JSON.parse(localStorage.getItem('user') || '{}');
+  let user = {};
+  try {
+    user = JSON.parse(localStorage.getItem('user') || '{}');
+  } catch {
+    user = {};
+  }
 
   useEffect(() => {
     fetchContractDetails();
@@ -67,17 +73,13 @@ const ContractDetails = () => {
   };
 
   const handleFundEscrow = async () => {
-    if (!window.confirm(`Are you sure you want to fund $${contract.amount} to escrow?`)) {
-      return;
-    }
-
     try {
       setFunding(true);
-      await contractAPI.fundEscrow(id);
-      alert('✅ Escrow funded successfully!');
-      fetchContractDetails(); // Refresh contract data
+      setError('');
+      await payEscrowWithRazorpay(id, contract.title);
+      await fetchContractDetails();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to fund escrow');
+      setError(err.message || err.response?.data?.message || 'Failed to fund escrow');
     } finally {
       setFunding(false);
     }
@@ -147,9 +149,9 @@ const ContractDetails = () => {
 
   const isClient = user.role === 'CLIENT' && user.id === contract.clientId;
   const isFreelancer = user.role === 'FREELANCER' && user.id === contract.freelancerId;
-  const canFund = isClient && contract.status === 'PENDING';
-  const canComplete = isClient && contract.status === 'IN_PROGRESS';
-  const canStartWork = isFreelancer && contract.status === 'ACTIVE';
+  const canFund = isClient && contract.status === 'ACTIVE' && !contract.escrowFunded;
+  const canComplete = isClient && contract.status === 'ACTIVE' && contract.escrowFunded;
+  const canStartWork = isFreelancer && contract.status === 'ACTIVE' && contract.escrowFunded;
 
   const steps = [
     'Contract Created',
@@ -165,7 +167,7 @@ const ContractDetails = () => {
           <Typography variant="h4">Contract: {contract.jobTitle}</Typography>
           <Box sx={{ display: 'flex', gap: 1 }}>
             <Chip 
-              label={`$${contract.amount}`} 
+              label={`₹${contract.totalAmount ?? contract.amount}`} 
               color="primary" 
               icon={<AttachMoney />}
             />
@@ -260,6 +262,7 @@ const ContractDetails = () => {
           <Typography variant="h6" gutterBottom>
             Contract Actions
           </Typography>
+          {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
           
           {canFund && (
             <Box sx={{ mb: 2 }}>
@@ -272,7 +275,7 @@ const ContractDetails = () => {
                 onClick={handleFundEscrow}
                 disabled={funding}
               >
-                {funding ? <CircularProgress size={24} /> : `Fund Escrow ($${contract.amount})`}
+                {funding ? <CircularProgress size={24} /> : `Fund Escrow (₹${contract.totalAmount ?? contract.amount})`}
               </Button>
             </Box>
           )}

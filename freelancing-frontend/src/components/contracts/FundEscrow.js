@@ -18,6 +18,7 @@ import {
   CheckCircle,
 } from '@mui/icons-material';
 import { contractAPI } from '../../api/contractAPI';
+import { payEscrowWithRazorpay } from '../../utils/razorpayCheckout';
 
 const FundEscrow = () => {
   const { id } = useParams();
@@ -26,6 +27,7 @@ const FundEscrow = () => {
   const [loading, setLoading] = useState(true);
   const [funding, setFunding] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
 
   useEffect(() => {
     fetchContractDetails();
@@ -44,17 +46,16 @@ const FundEscrow = () => {
   };
 
   const handleFundEscrow = async () => {
-    if (!window.confirm(`Are you sure you want to fund $${contract.totalAmount} to escrow?`)) {
-      return;
-    }
-
     try {
       setFunding(true);
-      await contractAPI.fundEscrow(id);
-      alert('✅ Escrow funded successfully!');
-      navigate(`/contracts/${id}`);
+      setError('');
+      setSuccess('');
+      await payEscrowWithRazorpay(id, contract.title);
+      await fetchContractDetails();
+      setSuccess('Escrow funded and verified by server.');
+      setTimeout(() => navigate(`/contracts/${id}`), 1200);
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to fund escrow');
+      setError(err.message || err.response?.data?.message || 'Failed to fund escrow');
     } finally {
       setFunding(false);
     }
@@ -101,13 +102,19 @@ const FundEscrow = () => {
           </Alert>
         )}
 
+        {success && (
+          <Alert severity="success" sx={{ mb: 3 }}>
+            {success}
+          </Alert>
+        )}
+
         <Card variant="outlined" sx={{ mb: 3 }}>
           <CardContent>
             <Typography variant="h6" gutterBottom>
               Contract: {contract.title}
             </Typography>
             <Typography variant="body2" color="text.secondary" paragraph>
-              {contract.description.substring(0, 200)}...
+              {(contract.description || '').substring(0, 200)}
             </Typography>
             
             <Divider sx={{ my: 2 }} />
@@ -116,21 +123,21 @@ const FundEscrow = () => {
               <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                 <Typography>Total Amount:</Typography>
                 <Typography variant="h6" color="primary">
-                  ${contract.totalAmount}
+                  ₹{contract.totalAmount}
                 </Typography>
               </Box>
               
               <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                 <Typography>Platform Fee (10%):</Typography>
                 <Typography color="text.secondary">
-                  ${contract.platformFee}
+                  ₹{contract.platformFee}
                 </Typography>
               </Box>
               
               <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                 <Typography>Freelancer Earnings:</Typography>
                 <Typography variant="h6" color="success.main">
-                  ${contract.freelancerEarnings}
+                  ₹{contract.freelancerEarnings}
                 </Typography>
               </Box>
             </Box>
@@ -158,7 +165,7 @@ const FundEscrow = () => {
             disabled={funding || contract.escrowFunded}
             sx={{ py: 1.5, px: 4 }}
           >
-            {funding ? 'Processing...' : `Fund Escrow - $${contract.totalAmount}`}
+            {funding ? 'Processing...' : `Pay with Razorpay - ₹${contract.totalAmount}`}
           </Button>
           
           {contract.escrowFunded && (
