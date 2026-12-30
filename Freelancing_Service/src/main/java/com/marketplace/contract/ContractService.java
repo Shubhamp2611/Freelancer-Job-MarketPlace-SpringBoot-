@@ -248,14 +248,20 @@ public class ContractService {
     
     // Approve milestone (client action)
     public ContractResponseDTO approveMilestone(Long milestoneId, Long clientId, String feedback) {
+        // Fetch contractId scalar first so the Milestone entity is read fresh after locking the Contract row
+        Long contractId = milestoneRepository.findContractIdById(milestoneId)
+                .orElseThrow(() -> new RuntimeException("Milestone not found"));
+        Contract contract = contractRepository.findByIdForUpdate(contractId)
+                .orElseThrow(() -> new RuntimeException("Contract not found"));
         Milestone milestone = milestoneRepository.findById(milestoneId)
                 .orElseThrow(() -> new RuntimeException("Milestone not found"));
-        
-        Contract contract = milestone.getContract();
-        
+
         // Verify client owns the contract
         if (!contract.getClient().getId().equals(clientId)) {
             throw new AccessDeniedException("Only the client can approve milestones");
+        }
+        if (contract.getStatus() != ContractStatus.ACTIVE) {
+            throw new RuntimeException("Cannot approve milestones for a non-active contract");
         }
         if (!Boolean.TRUE.equals(contract.getEscrowFunded())) {
             throw new RuntimeException("Escrow must be funded before approving milestones");
@@ -269,10 +275,20 @@ public class ContractService {
         milestone.setStatus(MilestoneStatus.PAID);
         milestone.setClientFeedback(feedback);
         
-        // Full gross leaves escrow; split into net freelancer release and 10% platform fee
-        // shortcut: per-milestone HALF_UP rounding can drift by 0.01 on split totals like 3x33.33; reconcile on final milestone if needed
+        // Full gross leaves escrow; reconcile any 0.01 rounding drift on the final unpaid milestone
         BigDecimal grossAmount = milestone.getAmount();
-        BigDecimal feeAmount = grossAmount.multiply(new BigDecimal("0.10")).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal alreadyChargedFee = ledgerRepository.findByContractIdOrderByCreatedAtAsc(contract.getId()).stream()
+                .filter(e -> e.getEntryType() == LedgerEntryType.PLATFORM_FEE && e.getStatus() == LedgerStatus.COMPLETED)
+                .map(LedgerEntry::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal remainingFee = contract.getPlatformFee().subtract(alreadyChargedFee).max(BigDecimal.ZERO);
+        boolean isFinalUnpaidMilestone = milestoneRepository.findByContract(contract).stream()
+                .noneMatch(m -> !m.getId().equals(milestoneId)
+                        && m.getStatus() != MilestoneStatus.PAID
+                        && m.getStatus() != MilestoneStatus.COMPLETED);
+        BigDecimal feeAmount = isFinalUnpaidMilestone
+                ? remainingFee.min(grossAmount)
+                : grossAmount.multiply(new BigDecimal("0.10")).setScale(2, RoundingMode.HALF_UP).min(remainingFee);
         BigDecimal netAmount = grossAmount.subtract(feeAmount);
 
         BigDecimal currentPaid = contract.getAmountPaidToFreelancer() != null ? contract.getAmountPaidToFreelancer() : BigDecimal.ZERO;

@@ -80,17 +80,17 @@ Browser (React 18 + Vite)
 
 ### Freelancing_Service/src/main/java/com/marketplace/contract/ContractService.java
 - Purpose: Manages contracts, milestones, escrow state, reviews, messages, and dispute workflows.
-- Key parts: `createContract`, `fundEscrow`, `submitMilestone`, `approveMilestone` (deducts 10% `PLATFORM_FEE`, credits net `MILESTONE_RELEASE`, subtracts gross from `amountInEscrow`), `requestRevision`, `completeContract`, `submitReview`, `sendMessage`, `raiseDispute`, `resolveDispute`.
-- Connects to: `ContractController`, `AdminController`, `PaymentService`, `LedgerEntryRepository`, `SimpMessagingTemplate`.
-- Why it is written this way: Uses `BigDecimal` (`RoundingMode.HALF_UP`) to avoid floating-point rounding bugs on money and checks `ESCROW_HOLD` ledger existence as defense-in-depth before funding escrow. On each milestone release, `gross` leaves escrow while `net` (`gross - 10% fee`) is credited to the freelancer so `PaymentService.withdraw()` can never pay out platform fees.
-- Check yourself: Why must `amountInEscrow` decrease by the **gross** milestone amount while `amountPaidToFreelancer` increases by the **net** amount? Why should `approveMilestone` delegate ledger creation to `PaymentService` rather than constructing `LedgerEntry` directly?
+- Key parts: `createContract`, `fundEscrow`, `submitMilestone`, `approveMilestone` (locks `Contract` via `findByIdForUpdate`, guards `ACTIVE`, deducts 10% `PLATFORM_FEE` reconciling any `0.01` rounding drift on the final unpaid milestone, credits net `MILESTONE_RELEASE`, subtracts gross from `amountInEscrow`), `requestRevision`, `completeContract`, `submitReview`, `sendMessage`, `raiseDispute`, `resolveDispute`.
+- Connects to: `ContractController`, `AdminController`, `PaymentService`, `MilestoneRepository.findContractIdById`, `LedgerEntryRepository`, `SimpMessagingTemplate`.
+- Why it is written this way: Uses `BigDecimal` (`RoundingMode.HALF_UP`) to avoid floating-point rounding bugs and checks `ESCROW_HOLD` ledger existence before funding escrow. Fetching the `contractId` scalar before locking `Contract` ensures `Milestone` is read fresh from DB under lock; reconciling `remainingFee = contract.platformFee - alreadyChargedFee` on the final unpaid milestone guarantees `sum(PLATFORM_FEE) == contract.platformFee` even on `33.33 + 33.33 + 33.34` splits.
+- Check yourself: Why fetch `contractId` as a scalar query instead of calling `milestoneRepository.findById` before `findByIdForUpdate`? Why must `amountInEscrow` decrease by the **gross** milestone amount while `amountPaidToFreelancer` increases by the **net** amount?
 
 ### Freelancing_Service/src/main/java/com/marketplace/payment/PaymentService.java
-- Purpose: Coordinates Razorpay escrow orders, HMAC-SHA256 verification/webhooks, ledger entries, and freelancer withdrawals.
-- Key parts: `initiateEscrowPayment`, `verifyEscrowPayment`, `handleRazorpayWebhook`, `completeEscrowFunding`, `recordMilestoneRelease`, `withdraw`, `verifyHmacSha256`, `toPaise`.
-- Connects to: `PaymentController`, `RazorpayGateway`, `LedgerEntryRepository`, `ContractRepository`, `ContractService`.
-- Why it is written this way: `MessageDigest.isEqual` prevents timing attacks on HMAC comparisons; unique `idempotency_key` + `findByIdForUpdate` makes concurrent `/verify` and webhook deliveries execute once.
-- Check yourself: What happens if Razorpay sends the exact same `payment.captured` webhook twice?
+- Purpose: Coordinates Razorpay escrow orders, HMAC-SHA256 verification/webhooks, ledger entries, and race-safe freelancer withdrawals.
+- Key parts: `initiateEscrowPayment`, `verifyEscrowPayment`, `handleRazorpayWebhook`, `completeEscrowFunding`, `recordMilestoneRelease`, `withdraw` (locks user row via `UserRepository.findByIdForUpdate`), `verifyHmacSha256`, `toPaise`.
+- Connects to: `PaymentController`, `RazorpayGateway`, `UserRepository`, `LedgerEntryRepository`, `ContractRepository`, `ContractService`.
+- Why it is written this way: `MessageDigest.isEqual` prevents timing attacks on HMAC comparisons; unique `idempotency_key` + `findByIdForUpdate` makes concurrent `/verify` and webhook deliveries execute once; locking the `User` row in `withdraw` prevents two concurrent withdrawals with different `Idempotency-Key`s from double-spending.
+- Check yourself: What happens if Razorpay sends the exact same `payment.captured` webhook twice? What race condition did locking the `User` row in `withdraw()` fix?
 
 ### Freelancing_Service/src/main/java/com/marketplace/user/ProfileController.java
 - Purpose: Exposes authenticated profile retrieval/update, picture uploads, and client/freelancer directory endpoints.

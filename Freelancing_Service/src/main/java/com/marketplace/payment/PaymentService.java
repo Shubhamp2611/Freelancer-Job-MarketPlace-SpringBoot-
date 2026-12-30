@@ -24,6 +24,7 @@ import com.marketplace.contract.ContractService;
 import com.marketplace.contract.ContractStatus;
 import com.marketplace.contract.Milestone;
 import com.marketplace.user.User;
+import com.marketplace.user.UserRepository;
 
 import jakarta.transaction.Transactional;
 
@@ -34,6 +35,7 @@ public class PaymentService {
     private final LedgerEntryRepository ledgerRepository;
     private final ContractRepository contractRepository;
     private final ContractService contractService;
+    private final UserRepository userRepository;
     private final RazorpayGateway razorpayGateway;
     private final ObjectMapper objectMapper;
     private final Environment environment;
@@ -45,6 +47,7 @@ public class PaymentService {
     public PaymentService(LedgerEntryRepository ledgerRepository,
                           ContractRepository contractRepository,
                           ContractService contractService,
+                          UserRepository userRepository,
                           RazorpayGateway razorpayGateway,
                           ObjectMapper objectMapper,
                           Environment environment,
@@ -55,6 +58,7 @@ public class PaymentService {
         this.ledgerRepository = ledgerRepository;
         this.contractRepository = contractRepository;
         this.contractService = contractService;
+        this.userRepository = userRepository;
         this.razorpayGateway = razorpayGateway;
         this.objectMapper = objectMapper;
         this.environment = environment;
@@ -214,6 +218,9 @@ public class PaymentService {
         String key = (idempotencyKey != null && !idempotencyKey.isBlank())
                 ? idempotencyKey
                 : "withdraw-" + freelancerId + "-" + System.currentTimeMillis();
+        // Serialize concurrent withdrawals per user so different idempotency keys cannot double-spend
+        userRepository.findByIdForUpdate(freelancerId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
         return ledgerRepository.findByIdempotencyKey(key).orElseGet(() -> {
             List<LedgerEntry> entries = ledgerRepository.findByUserIdOrderByCreatedAtDesc(freelancerId);
             BigDecimal released = entries.stream()

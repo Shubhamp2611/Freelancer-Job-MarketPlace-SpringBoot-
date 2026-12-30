@@ -33,6 +33,10 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import com.marketplace.payment.LedgerEntry;
 import com.marketplace.payment.LedgerEntryRepository;
@@ -268,5 +272,148 @@ class HiringFlowAndSecurityTest {
                         .param("review", "Great client"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.freelancerRating").value(5));
+    }
+
+    @Test
+    void splitMilestonesReconcileFeeRoundingAndBlockConcurrentOverWithdraw() throws Exception {
+        String clientToken = registerAndGetToken("Split Client", "split-c@test.com", "CLIENT");
+        String freelancerToken = registerAndGetToken("Split FL", "split-fl@test.com", "FREELANCER");
+
+        MvcResult jobRes = mockMvc.perform(post("/api/jobs")
+                        .header("Authorization", "Bearer " + clientToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Split Job","description":"Three-way split rounding test","type":"FIXED_PRICE","budget":100.00,"estimatedDuration":10}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn();
+        long jobId = objectMapper.readTree(jobRes.getResponse().getContentAsString()).get("id").asLong();
+
+        MvcResult propRes = mockMvc.perform(post("/api/proposals")
+                        .header("Authorization", "Bearer " + freelancerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(String.format(
+                                "{\"jobId\":%d,\"coverLetter\":\"Delivering in three milestones with exact cent accounting.\",\"proposedPrice\":100.00,\"estimatedDays\":9}",
+                                jobId)))
+                .andExpect(status().isOk())
+                .andReturn();
+        long proposalId = objectMapper.readTree(propRes.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(put("/api/proposals/" + proposalId + "/accept")
+                        .header("Authorization", "Bearer " + clientToken))
+                .andExpect(status().isOk());
+
+        String contractReq = String.format("""
+                {
+                  "proposalId":%d,
+                  "title":"Split Contract",
+                  "description":"33.33 + 33.33 + 33.34",
+                  "startDate":"2026-12-29T10:00:00",
+                  "dueDate":"2027-01-20T10:00:00",
+                  "deadline":"2027-01-20T10:00:00",
+                  "milestones":[
+                    {"title":"M1","description":"Part 1","amount":33.33,"dueDate":"2027-01-05T10:00:00","sequence":1},
+                    {"title":"M2","description":"Part 2","amount":33.33,"dueDate":"2027-01-12T10:00:00","sequence":2},
+                    {"title":"M3","description":"Part 3","amount":33.34,"dueDate":"2027-01-20T10:00:00","sequence":3}
+                  ]
+                }
+                """, proposalId);
+        MvcResult contractRes = mockMvc.perform(post("/api/contracts")
+                        .header("Authorization", "Bearer " + clientToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(contractReq))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.platformFee").value(10.0))
+                .andExpect(jsonPath("$.freelancerEarnings").value(90.0))
+                .andReturn();
+        long contractId = objectMapper.readTree(contractRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // Fund escrow via signed webhook
+        when(razorpayGateway.createOrder(anyLong(), anyString(), anyString())).thenReturn("order_split_" + contractId);
+        mockMvc.perform(post("/api/payments/escrow/" + contractId)
+                        .header("Authorization", "Bearer " + clientToken))
+                .andExpect(status().isOk());
+        String webhookPayload = String.format(
+                "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_split_%d\",\"order_id\":\"order_split_%d\",\"amount\":10000,\"currency\":\"INR\",\"status\":\"captured\"}}}}",
+                contractId, contractId);
+        mockMvc.perform(post("/api/payments/webhook/razorpay")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Razorpay-Signature", hmacSha256(webhookPayload, "test_webhook_secret_123"))
+                        .content(webhookPayload))
+                .andExpect(status().isOk());
+
+        // Submit and approve all 3 milestones
+        JsonNode milestones = objectMapper.readTree(mockMvc.perform(get("/api/contracts/" + contractId + "/milestones")
+                        .header("Authorization", "Bearer " + freelancerToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+
+        for (int i = 0; i < 3; i++) {
+            long mId = milestones.get(i).get("id").asLong();
+            mockMvc.perform(put("/api/contracts/milestones/" + mId + "/submit")
+                            .header("Authorization", "Bearer " + freelancerToken)
+                            .param("deliverables", "Delivery " + (i + 1)))
+                    .andExpect(status().isOk());
+            mockMvc.perform(put("/api/contracts/milestones/" + mId + "/approve")
+                            .header("Authorization", "Bearer " + clientToken))
+                    .andExpect(status().isOk());
+        }
+
+        // Exact reconciliation: 3.33 + 3.33 + 3.34 = 10.00 fee, 30.00 x 3 = 90.00 net, 0.00 escrow left
+        mockMvc.perform(get("/api/contracts/" + contractId)
+                        .header("Authorization", "Bearer " + clientToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.amountPaidToFreelancer").value(90.0))
+                .andExpect(jsonPath("$.amountInEscrow").value(0.0));
+
+        List<LedgerEntry> entries = ledgerRepository.findByContractIdOrderByCreatedAtAsc(contractId);
+        BigDecimal totalFees = entries.stream()
+                .filter(e -> e.getEntryType() == LedgerEntryType.PLATFORM_FEE)
+                .map(LedgerEntry::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalReleased = entries.stream()
+                .filter(e -> e.getEntryType() == LedgerEntryType.MILESTONE_RELEASE)
+                .map(LedgerEntry::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        assertEquals(0, totalFees.compareTo(new BigDecimal("10.00")));
+        assertEquals(0, totalReleased.compareTo(new BigDecimal("90.00")));
+
+        // Cannot withdraw even 1 cent over net earnings
+        mockMvc.perform(post("/api/payments/withdraw")
+                        .header("Authorization", "Bearer " + freelancerToken)
+                        .header("Idempotency-Key", "split-over-" + contractId)
+                        .param("amount", "90.01"))
+                .andExpect(status().isBadRequest());
+
+        // Concurrent withdrawals with different idempotency keys: exactly 1 succeeds (200), 1 fails (400)
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        Future<Integer> w1 = pool.submit(() -> {
+            ready.countDown();
+            start.await();
+            return mockMvc.perform(post("/api/payments/withdraw")
+                            .header("Authorization", "Bearer " + freelancerToken)
+                            .header("Idempotency-Key", "split-w1-" + contractId)
+                            .param("amount", "90.00"))
+                    .andReturn().getResponse().getStatus();
+        });
+        Future<Integer> w2 = pool.submit(() -> {
+            ready.countDown();
+            start.await();
+            return mockMvc.perform(post("/api/payments/withdraw")
+                            .header("Authorization", "Bearer " + freelancerToken)
+                            .header("Idempotency-Key", "split-w2-" + contractId)
+                            .param("amount", "90.00"))
+                    .andReturn().getResponse().getStatus();
+        });
+        ready.await();
+        start.countDown();
+        int s1 = w1.get();
+        int s2 = w2.get();
+        pool.shutdown();
+
+        List<Integer> statuses = List.of(s1, s2).stream().sorted().toList();
+        assertEquals(List.of(200, 400), statuses);
     }
 }
