@@ -16,6 +16,7 @@ import ThemeProvider from './contexts/ThemeContext';
 import Login from './components/auth/Login';
 import Register from './components/auth/Register';
 import ForgotPassword from './components/auth/ForgotPassword';
+import ResetPassword from './components/auth/ResetPassword';
 
 // Page Components
 import Dashboard from './pages/Dashboard';
@@ -25,6 +26,7 @@ import FreelancerDashboard from './pages/FreelancerDashboard';
 import JobsPage from './pages/JobsPage';
 import ContractsPage from './pages/ContractsPage';
 import ProfilePage from './pages/ProfilePage';
+import WalletPage from './pages/WalletPage';
 import ConnectionTest from './pages/ConnectionTest';
 import MyProposalsPage from './pages/MyProposalsPage';
 import SettingsPage from './pages/SettingsPage';
@@ -78,6 +80,7 @@ const router = createBrowserRouter(
         { path: '/login', element: <Login /> },
         { path: '/register', element: <Register /> },
         { path: '/forgot-password', element: <ForgotPassword /> },
+        { path: '/reset-password', element: <ResetPassword /> },
         { path: '/connection-test', element: <ConnectionTest /> },
         
         // Protected Routes
@@ -222,6 +225,14 @@ const router = createBrowserRouter(
           element: (
             <ProtectedRoute>
               <ProfilePage />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
+          path: '/wallet', 
+          element: (
+            <ProtectedRoute>
+              <WalletPage />
             </ProtectedRoute>
           ) 
         },

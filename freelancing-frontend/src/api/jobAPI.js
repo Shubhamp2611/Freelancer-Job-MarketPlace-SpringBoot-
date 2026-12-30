@@ -35,6 +35,10 @@ export const jobAPI = {
       params: { keyword, page, size, sortBy, direction }
     }),
   
+  // Explainable freelancer-job matching (CLIENT)
+  getRecommendedFreelancers: (jobId) =>
+    axiosInstance.get(`/jobs/${jobId}/recommended-freelancers`),
+
   // ✅ Get jobs with filter (legacy support)
   getJobs: (filter = 'all') => {
     if (filter === 'open') {

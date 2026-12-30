@@ -62,4 +62,10 @@ export const contractAPI = {
     axiosInstance.put(`/contracts/${contractId}/review`, null, {
       params: { rating, review }
     }),
+
+  // Raise dispute on an ACTIVE contract (client or freelancer)
+  raiseDispute: (contractId, reason) =>
+    axiosInstance.put(`/contracts/${contractId}/dispute`, null, {
+      params: { reason }
+    }),
 };

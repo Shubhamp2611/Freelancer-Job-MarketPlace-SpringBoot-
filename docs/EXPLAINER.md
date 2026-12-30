@@ -120,6 +120,41 @@ Browser (React 18 + Vite)
 - Why it is written this way: Centralizes auth headers and token refresh so individual pages don't duplicate retry/logout logic.
 - Check yourself: Why does the interceptor check `!originalRequest._retry && !originalRequest.url?.includes('/auth/')`? Why did unconditional duplicate-request cancellation break React StrictMode?
 
+### Freelancing_Service/src/main/java/com/marketplace/config/UploadResourceConfig.java
+- Purpose: Serves uploaded profile images under `/uploads/**` from the configured `app.file.upload-dir` directory.
+- Key parts: `addResourceHandlers` resolves `app.file.upload-dir` to a normalized `file:///` URI with trailing slash.
+- Connects to: `ProfileController.uploadProfilePicture` (writes `/uploads/profiles/<uuid>.<ext>`), `SecurityConfig` (permits `GET /uploads/**`), `ProfilePage.js`.
+- Why it is written this way: Without a resource handler and permit rule, saved avatar URLs returned `404`/`403` when rendered in `<Avatar src=... />`. *(Local disk remains ephemeral on Render; use object storage for production.)*
+- Check yourself: Why normalize the path and keep random UUID filenames when serving static uploads?
+
+### Freelancing_Service/src/main/java/com/marketplace/user/User.java & ContractMessage.java
+- Purpose: `User` models marketplace accounts; `ContractMessage` models contract chat messages.
+- Key parts: Added `@JsonIgnore` on `User.password` and removed `password` from `User.toString()`; added `@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})` on `ContractMessage.sender`.
+- Connects to: `ContractController.getMessages`, `ContractService.sendMessage` (STOMP broadcast), `ContractChat.js`.
+- Why it is written this way: Prevents bcrypt password hashes from leaking inside chat REST/WebSocket payloads or logs, and avoids Jackson failures on Hibernate lazy proxies.
+- Check yourself: Why didn't `ProfileController` leak `password` while `ContractController.getMessages` could?
+
+### freelancing-frontend/src/components/contracts/ContractChat.js
+- Purpose: Live contract messaging UI mounted inside `ContractDetails.js`.
+- Key parts: Fetches history via `contractAPI.getMessages`, subscribes to `/topic/contracts/{id}/messages` via `stompClient.js` with `id`-based deduplication, sends via `contractAPI.sendMessage`.
+- Connects to: `ContractDetails.js`, `contractAPI.js`, `stompClient.js`, `ContractController`.
+- Why it is written this way: Combines REST persistence with STOMP push updates and dedupes by `id` so messages don't appear twice on reconnect/refresh.
+- Check yourself: Why is `unsubscribe()` returned inside `useEffect` cleanup?
+
+### freelancing-frontend/src/pages/WalletPage.js & AdminDashboard.js & ResetPassword.js
+- Purpose: Wires ledger history + idempotent freelancer withdrawals (`/wallet`), live admin metrics + dispute resolution (`/admin`), and token-based password reset (`/reset-password`).
+- Key parts: `WalletPage` (`paymentAPI.getHistory`, `paymentAPI.withdraw` with `Idempotency-Key`); `AdminDashboard` (`adminAPI.getDashboardStats`, `getFinancialReport`, `getUsers`, `resolveDispute`, `jobAPI.getAllJobs`); `ResetPassword` (`?token=` query param, `authAPI.resetPassword`, 8-char check).
+- Connects to: `App.js`, `ProfilePage.js`, `ForgotPassword.js`, `PaymentController`, `AdminController`, `AuthController`.
+- Why it is written this way: Replaces mocked `AdminDashboard` data and exposes real backend workflows without adding extra dependencies.
+- Check yourself: Why does `WalletPage` send an `Idempotency-Key` header on withdrawal requests?
+
+### freelancing-frontend/src/pages/ClientDashboard.js & FreelancerDashboard.js
+- Purpose: Role dashboards showing real job, proposal, contract, and earnings metrics in `₹`.
+- Key parts: `ClientDashboard` aggregates real `jobAPI.getJobs('my-jobs')`, `proposalAPI.getProposalsForJob`, and `contractAPI.getMyContracts` (removed `Math.random()` and hardcoded `45800`); `FreelancerDashboard` derives `totalEarnings`, average `clientRating`, `completionRate`, and `profileCompletion` from real contract/user data (removed `12450`, `4.8`, `95%`, `2h`, `Top 10%`, `100%`, fake trend pills).
+- Connects to: `jobAPI.js`, `proposalAPI.js`, `contractAPI.js`.
+- Why it is written this way: Ensures dashboards never show fabricated numbers that contradict ledger/database reality.
+- Check yourself: What is the trade-off of calling `proposalAPI.getProposalsForJob(job.id)` per job on `ClientDashboard` as job count grows?
+
 ### freelancing-frontend/src/App.js
 - Purpose: Top-level provider composition (Redux, Theme, Notification, React Query) and React Router route definitions with role guards.
 - Key parts: `RootLayout`, `router` (`createBrowserRouter`), `ProtectedRoute` wrappers for `ADMIN`/`CLIENT`/`FREELANCER`.

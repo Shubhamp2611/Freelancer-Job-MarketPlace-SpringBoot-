@@ -3,6 +3,7 @@ package com.marketplace.contract;
 import java.time.LocalDateTime;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.marketplace.user.User;
 
 import jakarta.persistence.Column;
@@ -30,6 +31,7 @@ public class ContractMessage {
     @JoinColumn(name = "contract_id", nullable = false)
     private Contract contract;
     
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "sender_id", nullable = true)  // Changed to true
     private User sender;

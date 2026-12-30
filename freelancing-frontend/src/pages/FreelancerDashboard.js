@@ -244,7 +244,7 @@ const JobCard = ({ job, navigate }) => {
               color: '#6EE7B7', 
               fontSize: '1.1rem' 
             }}>
-              ${(job.budget || 0).toLocaleString()}
+              ₹{(job.budget || 0).toLocaleString()}
             </Typography>
             <Chip 
               label={job.type || 'Fixed'} 
@@ -364,8 +364,9 @@ const FreelancerDashboard = () => {
     pendingProposals: 0,
     totalEarnings: 0,
     rating: 0,
-    completionRate: 95,
-    responseTime: '2h',
+    completionRate: 0,
+    profileCompletion: 0,
+    responseTime: '—',
   });
   const [loading, setLoading] = useState(true);
   const [recommendedJobs, setRecommendedJobs] = useState([]);
@@ -419,16 +420,27 @@ const FreelancerDashboard = () => {
       ).length;
       
       const totalEarnings = myContracts
-        .filter(c => c.status === 'COMPLETED')
-        .reduce((sum, c) => sum + (c.freelancerEarnings || c.totalAmount || 0), 0);
+        .reduce((sum, c) => sum + Number(c.amountPaidToFreelancer || 0), 0);
+      const completedContracts = myContracts.filter(c => c.status === 'COMPLETED');
+      const ratedContracts = completedContracts.filter(c => Number(c.clientRating) > 0);
+      const avgRating = ratedContracts.length > 0
+        ? (ratedContracts.reduce((sum, c) => sum + Number(c.clientRating), 0) / ratedContracts.length).toFixed(1)
+        : '—';
+      const completionRate = myContracts.length > 0
+        ? Math.round((completedContracts.length / myContracts.length) * 100)
+        : 0;
+      const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
+      const filledFields = [storedUser.name, storedUser.email, storedUser.role].filter(Boolean).length;
+      const profileCompletion = Math.round((filledFields / 3) * 100);
       
       setStats({
         activeContracts: activeContractsCount,
         pendingProposals: pendingProposalsCount,
-        totalEarnings: totalEarnings || 12450, // fallback if no data
-        rating: user?.rating || 4.8,
-        completionRate: 95,
-        responseTime: '2h',
+        totalEarnings,
+        rating: avgRating,
+        completionRate,
+        profileCompletion,
+        responseTime: '—',
       });
       
       setRecommendedJobs(recommended);
@@ -602,8 +614,6 @@ const FreelancerDashboard = () => {
                 value={stats.activeContracts}
                 label="Active Contracts"
                 color="#6EE7B7"
-                trend
-                trendValue={12}
               />
             </Grid>
             <Grid item xs={12} sm={6} md={3}>
@@ -612,18 +622,14 @@ const FreelancerDashboard = () => {
                 value={stats.pendingProposals}
                 label="Pending Proposals"
                 color="#818CF8"
-                trend
-                trendValue={8}
               />
             </Grid>
             <Grid item xs={12} sm={6} md={3}>
               <StatCard
                 icon={<AttachMoney />}
-                value={`$${stats.totalEarnings.toLocaleString()}`}
+                value={`₹${Number(stats.totalEarnings || 0).toLocaleString()}`}
                 label="Total Earnings"
                 color="#FCD34D"
-                trend
-                trendValue={23}
               />
             </Grid>
             <Grid item xs={12} sm={6} md={3}>
@@ -658,12 +664,12 @@ const FreelancerDashboard = () => {
                     Profile Completion
                   </Typography>
                   <Typography sx={{ color: '#6EE7B7', fontSize: '0.82rem', fontWeight: 700 }}>
-                    78%
+                    {stats.profileCompletion}%
                   </Typography>
                 </Box>
                 <LinearProgress 
                   variant="determinate" 
-                  value={78} 
+                  value={stats.profileCompletion} 
                   sx={{ 
                     height: 6, 
                     borderRadius: 3, 
@@ -721,7 +727,7 @@ const FreelancerDashboard = () => {
                     color: '#FCD34D', 
                     fontSize: '1.2rem' 
                   }}>
-                    Top 10%
+                    —
                   </Typography>
                   <Typography sx={{ color: DARK.muted, fontSize: '0.72rem' }}>
                     Ranking
@@ -734,10 +740,10 @@ const FreelancerDashboard = () => {
                     color: '#F87171', 
                     fontSize: '1.2rem' 
                   }}>
-                    100%
+                    {stats.completionRate}%
                   </Typography>
                   <Typography sx={{ color: DARK.muted, fontSize: '0.72rem' }}>
-                    On-Time
+                    Completed
                   </Typography>
                 </Box>
               </Box>

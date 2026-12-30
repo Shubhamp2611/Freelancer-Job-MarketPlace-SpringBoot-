@@ -36,7 +36,9 @@ import {
   CalendarMonth,
 } from '@mui/icons-material';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import { profileAPI } from '../api/profileAPI';
+import { API_BASE_URL } from '../utils/constants';
 
 // Dark theme constants (matching the design system)
 const DARK = {
@@ -257,6 +259,26 @@ const ProfilePage = () => {
     }
   };
 
+  const handlePictureUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setError('');
+      setSuccess('');
+      await profileAPI.uploadProfilePicture(file);
+      await fetchProfile();
+      setSuccess('Profile picture updated.');
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Failed to upload profile picture');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const avatarSrc = user?.profilePictureUrl
+    ? `${API_BASE_URL.replace(/\/api\/?$/, '')}${user.profilePictureUrl}`
+    : undefined;
+
   // Process skills
   const skills = user?.skills 
     ? (typeof user.skills === 'string' 
@@ -430,11 +452,12 @@ const ProfilePage = () => {
 
                 <Box sx={{ position: 'relative', zIndex: 1 }}>
                   <Avatar 
+                    src={avatarSrc}
                     sx={{ 
                       width: 100, 
                       height: 100, 
                       mx: 'auto', 
-                      mb: 2, 
+                      mb: 1.5, 
                       fontSize: '2.5rem', 
                       fontFamily: '"Sora", sans-serif', 
                       fontWeight: 800, 
@@ -445,6 +468,16 @@ const ProfilePage = () => {
                   >
                     {(user?.name || 'U')[0].toUpperCase()}
                   </Avatar>
+
+                  <Box sx={{ display: 'flex', justifyContent: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
+                    <Button component="label" size="small" variant="outlined" sx={{ textTransform: 'none', color: DARK.subtle, borderColor: DARK.border }}>
+                      Upload Photo
+                      <input type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={handlePictureUpload} />
+                    </Button>
+                    <Button component={Link} to="/wallet" size="small" variant="outlined" sx={{ textTransform: 'none', color: '#6EE7B7', borderColor: 'rgba(110,231,183,0.3)' }}>
+                      Wallet & Ledger
+                    </Button>
+                  </Box>
 
                   <Typography sx={{ 
                     fontFamily: '"Sora", sans-serif', 

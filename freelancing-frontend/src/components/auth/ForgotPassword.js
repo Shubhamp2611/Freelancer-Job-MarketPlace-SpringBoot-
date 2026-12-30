@@ -295,9 +295,18 @@ const ForgotPassword = () => {
                         Reset link sent!
                       </Typography>
                       <Typography variant="body2">
-                        The link will expire in 1 hour for security. Check your spam folder if you don't see it.
+                        The link will expire in 30 minutes for security. Check your spam folder if you don't see it.
                       </Typography>
                     </Alert>
+
+                    <Button
+                      component={Link}
+                      to="/reset-password"
+                      variant="contained"
+                      sx={{ mb: 2, textTransform: 'none', fontWeight: 700, borderRadius: '10px' }}
+                    >
+                      Have a reset token? Reset password
+                    </Button>
 
                     <Typography sx={{ color: DARK.subtle, fontSize: '0.85rem', mb: 3 }}>
                       Didn't receive the email?

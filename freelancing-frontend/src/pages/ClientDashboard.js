@@ -32,6 +32,8 @@ import {
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { jobAPI } from '../api/jobAPI';
+import { proposalAPI } from '../api/proposalAPI';
+import { contractAPI } from '../api/contractAPI';
 
 const ClientDashboard = () => {
   const navigate = useNavigate();
@@ -70,23 +72,49 @@ const ClientDashboard = () => {
       setLoading(true);
       setError(null);
       
-      // Fetch client's jobs
-      const response = await jobAPI.getJobs('my-jobs');
+      // Fetch client's jobs, contracts, and pending proposal counts
+      const [response, contractsRes] = await Promise.all([
+        jobAPI.getJobs('my-jobs'),
+        contractAPI.getMyContracts().catch(() => ({ data: [] })),
+      ]);
       const jobs = response.data || [];
+      const contracts = contractsRes.data || [];
+      const proposalCounts = await Promise.all(
+        jobs.map(async (job) => {
+          try {
+            const propRes = await proposalAPI.getProposalsForJob(job.id);
+            const list = propRes.data || [];
+            return {
+              id: job.id,
+              total: list.length,
+              pending: list.filter((p) => p.status === 'PENDING').length,
+            };
+          } catch {
+            return { id: job.id, total: 0, pending: 0 };
+          }
+        })
+      );
+      const countByJobId = Object.fromEntries(proposalCounts.map((c) => [c.id, c.total]));
+      const jobsWithCounts = jobs.map((job) => ({ ...job, proposalCount: countByJobId[job.id] || 0 }));
       
       if (!isMountedRef.current) return;
       
       const activeJobs = jobs.filter(job => job.status === 'OPEN').length;
+      const pendingProposals = proposalCounts.reduce((sum, c) => sum + c.pending, 0);
+      const activeContracts = contracts.filter(c => c.status === 'ACTIVE').length;
+      const totalSpent = contracts
+        .filter(c => c.escrowFunded)
+        .reduce((sum, c) => sum + Number(c.amountPaidToFreelancer || 0), 0);
       
       setStats({
         activeJobs,
         totalJobs: jobs.length,
-        pendingProposals: Math.floor(Math.random() * 15) + 5,
-        activeContracts: Math.floor(Math.random() * 5) + 1,
-        totalSpent: 45800,
+        pendingProposals,
+        activeContracts,
+        totalSpent,
       });
       
-      setRecentJobs(jobs.slice(0, 3));
+      setRecentJobs(jobsWithCounts.slice(0, 3));
       retryCountRef.current = 0;
     } catch (error) {
       if (!isMountedRef.current) return;
@@ -221,7 +249,7 @@ const ClientDashboard = () => {
             </Box>
             <Box sx={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
               <Typography variant="h5" sx={{ fontWeight: 700, color: '#6366f1', mb: 0.5 }}>
-                ${job.budget?.toLocaleString() || '0'}
+                ₹{Number(job.budget || 0).toLocaleString()}
               </Typography>
               <IconButton size="small">
                 <MoreVert fontSize="small" />
@@ -248,7 +276,7 @@ const ClientDashboard = () => {
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                 <People sx={{ fontSize: 16, color: 'text.secondary' }} />
                 <Typography variant="caption" color="text.secondary" fontWeight={600}>
-                  {Math.floor(Math.random() * 20) + 5} proposals
+                  {job.proposalCount ?? 0} proposals
                 </Typography>
               </Box>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
@@ -426,8 +454,8 @@ const ClientDashboard = () => {
           <Grid item xs={12} sm={6} md={3}>
             <StatCard
               icon={<AttachMoney />}
-              value={`$${stats.totalSpent.toLocaleString()}`}
-              label="Total Spent"
+              value={`₹${Number(stats.totalSpent || 0).toLocaleString()}`}
+              label="Total Paid"
               color="#8b5cf6"
             />
           </Grid>

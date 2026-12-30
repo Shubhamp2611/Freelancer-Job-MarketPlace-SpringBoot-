@@ -1,5 +1,3 @@
-/* eslint-disable no-unused-vars */
-// src/pages/dashboard/AdminDashboard.js
 import React, { useState, useEffect } from 'react';
 import {
   Container,
@@ -7,664 +5,267 @@ import {
   Typography,
   Box,
   Chip,
-  Avatar,
-  LinearProgress,
+  Paper,
   Table,
   TableBody,
   TableCell,
   TableContainer,
   TableHead,
   TableRow,
-  IconButton,
-  Tooltip,
-  Skeleton,
-  Paper,
+  Alert,
+  CircularProgress,
+  TextField,
+  Button,
+  MenuItem,
 } from '@mui/material';
 import {
   People,
   Work,
-  AttachMoney,
-  TrendingUp,
-  TrendingDown,
-  MoreVert,
-  CheckCircle,
-  Schedule,
-  Flag,
-  PersonAdd,
-  Shield,
-  Security,
+  AccountBalanceWallet,
+  AssignmentTurnedIn,
+  Gavel,
 } from '@mui/icons-material';
-import { motion } from 'framer-motion';
+import { adminAPI } from '../api/adminAPI';
+import { jobAPI } from '../api/jobAPI';
 
-// Dark theme constants (matching the design system)
 const DARK = {
   bg: '#0A0A0F',
   paper: '#111118',
-  surface: '#16161F',
-  border: 'rgba(148,163,184,0.08)',
+  border: 'rgba(148,163,184,0.12)',
   text: '#F1F5F9',
-  muted: '#475569',
   subtle: '#94A3B8',
 };
 
-// Animation variants
-const containerVariants = { 
-  hidden: { opacity: 0 }, 
-  visible: { opacity: 1, transition: { staggerChildren: 0.07 } } 
-};
-
-const itemVariants = { 
-  hidden: { opacity: 0, y: 20 }, 
-  visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } } 
-};
-
-// Stat Card Component
-const StatCard = ({ icon, value, label, color, trendValue, subtitle }) => (
-  <motion.div variants={itemVariants}>
-    <Paper
-      elevation={0}
-      sx={{ 
-        p: 3, 
-        borderRadius: '16px', 
-        background: DARK.paper, 
-        border: `1px solid ${DARK.border}`, 
-        position: 'relative', 
-        overflow: 'hidden', 
-        transition: 'all 0.3s ease', 
-        '&:hover': { 
-          transform: 'translateY(-4px)', 
-          borderColor: `${color}40`, 
-          boxShadow: `0 20px 40px ${color}18` 
-        } 
-      }}
-    >
-      {/* Background gradient */}
-      <Box sx={{ 
-        position: 'absolute', 
-        top: 0, 
-        right: 0, 
-        width: 120, 
-        height: 120, 
-        background: `radial-gradient(circle at top right, ${color}12 0%, transparent 70%)` 
-      }} />
-      
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
-        <Box sx={{ 
-          width: 42, 
-          height: 42, 
-          borderRadius: '10px', 
-          background: `${color}18`, 
-          border: `1px solid ${color}30`, 
-          display: 'flex', 
-          alignItems: 'center', 
-          justifyContent: 'center', 
-          color 
-        }}>
-          {React.cloneElement(icon, { sx: { fontSize: 20 } })}
-        </Box>
-        
-        {trendValue !== undefined && (
-          <Chip 
-            icon={trendValue > 0 ? <TrendingUp sx={{ fontSize: 13 }} /> : <TrendingDown sx={{ fontSize: 13 }} />}
-            label={`${trendValue > 0 ? '+' : ''}${Math.abs(trendValue)}%`} 
-            size="small"
-            sx={{ 
-              background: trendValue > 0 ? 'rgba(110,231,183,0.1)' : 'rgba(248,113,113,0.1)', 
-              color: trendValue > 0 ? '#6EE7B7' : '#F87171', 
-              fontWeight: 700, 
-              fontSize: '0.7rem', 
-              '& .MuiChip-icon': { color: 'inherit' } 
-            }} 
-          />
-        )}
-      </Box>
-      
-      <Typography sx={{ 
-        fontFamily: '"Sora", sans-serif', 
-        fontWeight: 800, 
-        fontSize: '2rem', 
-        color: DARK.text, 
-        letterSpacing: '-0.04em', 
-        mb: 0.25 
-      }}>
-        {value}
-      </Typography>
-      
-      <Typography sx={{ color: DARK.subtle, fontSize: '0.82rem', fontWeight: 600 }}>
+const StatCard = ({ icon, value, label, color }) => (
+  <Paper
+    elevation={0}
+    sx={{
+      p: 3,
+      borderRadius: '16px',
+      background: DARK.paper,
+      border: `1px solid ${DARK.border}`,
+      height: '100%',
+    }}
+  >
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5, color }}>
+      {icon}
+      <Typography sx={{ color: DARK.subtle, fontSize: '0.85rem', fontWeight: 600 }}>
         {label}
       </Typography>
-      
-      {subtitle && (
-        <Typography sx={{ color, fontSize: '0.72rem', fontWeight: 600, mt: 0.5 }}>
-          {subtitle}
-        </Typography>
-      )}
-    </Paper>
-  </motion.div>
+    </Box>
+    <Typography sx={{ fontWeight: 800, fontSize: '1.85rem', color: DARK.text }}>
+      {value}
+    </Typography>
+  </Paper>
 );
 
 const AdminDashboard = () => {
   const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({
-    totalUsers: 1248,
-    totalJobs: 456,
-    activeContracts: 89,
-    totalRevenue: 124500,
-    newUsersThisMonth: 156,
-    completionRate: 94,
-    userSatisfaction: 87,
-    paymentSuccessRate: 98,
-  });
+  const [error, setError] = useState('');
+  const [stats, setStats] = useState(null);
+  const [financials, setFinancials] = useState(null);
+  const [users, setUsers] = useState([]);
+  const [jobs, setJobs] = useState([]);
+
+  const [contractId, setContractId] = useState('');
+  const [resolution, setResolution] = useState('CANCELLED');
+  const [notes, setNotes] = useState('');
+  const [resolving, setResolving] = useState(false);
+  const [disputeMsg, setDisputeMsg] = useState('');
+  const [disputeErr, setDisputeErr] = useState('');
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      setError('');
+      const [statsRes, finRes, usersRes, jobsRes] = await Promise.all([
+        adminAPI.getDashboardStats(),
+        adminAPI.getFinancialReport(),
+        adminAPI.getUsers(),
+        jobAPI.getAllJobs(),
+      ]);
+      setStats(statsRes.data);
+      setFinancials(finRes.data);
+      setUsers(Array.isArray(usersRes.data) ? usersRes.data : []);
+      setJobs(Array.isArray(jobsRes.data) ? jobsRes.data : []);
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Failed to load admin dashboard');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    // Simulate loading delay (preserved from original)
-    const timer = setTimeout(() => {
-      setLoading(false);
-    }, 1500);
-    return () => clearTimeout(timer);
+    loadData();
   }, []);
 
-  // Mock data (preserved from original)
-  const [recentUsers] = useState([
-    { id: 1, name: 'Sarah Johnson', email: 'sarah@example.com', role: 'FREELANCER', joined: '2 hours ago', status: 'active' },
-    { id: 2, name: 'Mike Chen', email: 'mike@example.com', role: 'CLIENT', joined: '5 hours ago', status: 'active' },
-    { id: 3, name: 'Emma Wilson', email: 'emma@example.com', role: 'FREELANCER', joined: '1 day ago', status: 'active' },
-    { id: 4, name: 'David Brown', email: 'david@example.com', role: 'CLIENT', joined: '2 days ago', status: 'pending' },
-    { id: 5, name: 'Alice Cooper', email: 'alice@example.com', role: 'FREELANCER', joined: '3 days ago', status: 'active' },
-  ]);
-
-  const [recentJobs] = useState([
-    { id: 1, title: 'Full Stack Development', client: 'TechCorp', budget: 5000, proposals: 15, status: 'OPEN' },
-    { id: 2, title: 'UI/UX Design Project', client: 'DesignCo', budget: 3200, proposals: 8, status: 'IN_PROGRESS' },
-    { id: 3, title: 'Mobile App Development', client: 'AppStart', budget: 8500, proposals: 22, status: 'OPEN' },
-    { id: 4, title: 'Content Writing', client: 'MediaGroup', budget: 1200, proposals: 5, status: 'COMPLETED' },
-  ]);
-
-  // Role-based colors
-  const roleColors = { 
-    FREELANCER: '#818CF8', 
-    CLIENT: '#6EE7B7', 
-    ADMIN: '#F87171' 
-  };
-
-  // Job status colors
-  const jobStatusColors = { 
-    OPEN: '#6EE7B7', 
-    IN_PROGRESS: '#818CF8', 
-    COMPLETED: '#34D399', 
-    CLOSED: '#475569' 
-  };
-
-  // Helper functions (preserved from original)
-  const getRoleBadge = (role) => {
-    const config = {
-      FREELANCER: { bg: `${roleColors.FREELANCER}15`, color: roleColors.FREELANCER, label: 'Freelancer' },
-      CLIENT: { bg: `${roleColors.CLIENT}15`, color: roleColors.CLIENT, label: 'Client' },
-      ADMIN: { bg: `${roleColors.ADMIN}15`, color: roleColors.ADMIN, label: 'Admin' },
-    };
-    const { bg, color, label } = config[role] || config.FREELANCER;
-    return (
-      <Chip 
-        label={label} 
-        size="small" 
-        sx={{ 
-          bgcolor: bg, 
-          color, 
-          fontWeight: 700, 
-          fontSize: '0.68rem', 
-          height: 20 
-        }} 
-      />
-    );
-  };
-
-  const getStatusBadge = (status) => {
-    const config = {
-      OPEN: { bg: 'rgba(110,231,183,0.1)', color: '#6EE7B7', label: 'Open' },
-      IN_PROGRESS: { bg: 'rgba(129,140,248,0.1)', color: '#818CF8', label: 'In Progress' },
-      COMPLETED: { bg: 'rgba(52,211,153,0.1)', color: '#34D399', label: 'Completed' },
-      CLOSED: { bg: 'rgba(71,85,105,0.1)', color: '#475569', label: 'Closed' },
-      active: { bg: 'rgba(110,231,183,0.1)', color: '#6EE7B7', label: 'Active' },
-      pending: { bg: 'rgba(252,211,77,0.1)', color: '#FCD34D', label: 'Pending' },
-    };
-    const { bg, color, label } = config[status] || config.OPEN;
-    return (
-      <Chip 
-        label={label} 
-        size="small" 
-        sx={{ 
-          bgcolor: bg, 
-          color, 
-          fontWeight: 700, 
-          fontSize: '0.68rem', 
-          height: 20,
-          textTransform: 'capitalize',
-        }} 
-      />
-    );
+  const handleResolveDispute = async (e) => {
+    e.preventDefault();
+    setDisputeMsg('');
+    setDisputeErr('');
+    if (!contractId) {
+      setDisputeErr('Contract ID is required.');
+      return;
+    }
+    try {
+      setResolving(true);
+      const res = await adminAPI.resolveDispute(contractId, resolution, notes);
+      setDisputeMsg(`Contract #${res.data?.id ?? contractId} resolved as ${res.data?.status ?? resolution}.`);
+      setContractId('');
+      setNotes('');
+      await loadData();
+    } catch (err) {
+      setDisputeErr(err.response?.data?.message || err.message || 'Failed to resolve dispute');
+    } finally {
+      setResolving(false);
+    }
   };
 
   if (loading) {
     return (
-      <Box sx={{ background: DARK.bg, minHeight: '100vh', py: 4 }}>
-        <style>{`@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap');`}</style>
-        <Container maxWidth="lg">
-          {/* Header Skeleton */}
-          <Skeleton variant="text" width="30%" height={48} sx={{ bgcolor: DARK.paper, borderRadius: 2, mb: 1 }} />
-          <Skeleton variant="text" width="50%" height={24} sx={{ bgcolor: DARK.paper, borderRadius: 2, mb: 4 }} />
-          
-          {/* Stats Skeleton */}
-          <Grid container spacing={3} sx={{ mb: 4 }}>
-            {[1,2,3,4].map(i => (
-              <Grid item xs={12} sm={6} md={3} key={i}>
-                <Skeleton variant="rectangular" height={140} sx={{ bgcolor: DARK.paper, borderRadius: '16px' }} />
-              </Grid>
-            ))}
-          </Grid>
-          
-          {/* Platform Health Skeleton */}
-          <Skeleton variant="rectangular" height={120} sx={{ bgcolor: DARK.paper, borderRadius: '20px', mb: 3 }} />
-          
-          {/* Tables Skeleton */}
-          <Grid container spacing={3}>
-            <Grid item xs={12} lg={7}>
-              <Skeleton variant="rectangular" height={400} sx={{ bgcolor: DARK.paper, borderRadius: '20px' }} />
-            </Grid>
-            <Grid item xs={12} lg={5}>
-              <Skeleton variant="rectangular" height={400} sx={{ bgcolor: DARK.paper, borderRadius: '20px' }} />
-            </Grid>
-          </Grid>
-        </Container>
+      <Box sx={{ background: DARK.bg, minHeight: '100vh', display: 'flex', justifyContent: 'center', pt: 10 }}>
+        <CircularProgress />
       </Box>
     );
   }
 
   return (
-    <Box sx={{ 
-      background: DARK.bg, 
-      minHeight: '100vh', 
-      py: 4,
-      position: 'relative',
-      overflow: 'hidden',
-    }}>
-      {/* Background Gradient Elements */}
-      <Box sx={{ 
-        position: 'absolute', 
-        top: '-20%', 
-        right: '-10%', 
-        width: 600, 
-        height: 600, 
-        borderRadius: '50%', 
-        background: 'radial-gradient(circle, rgba(248,113,113,0.05) 0%, transparent 70%)', 
-        pointerEvents: 'none' 
-      }} />
-      <Box sx={{ 
-        position: 'absolute', 
-        bottom: '-20%', 
-        left: '-10%', 
-        width: 500, 
-        height: 500, 
-        borderRadius: '50%', 
-        background: 'radial-gradient(circle, rgba(129,140,248,0.05) 0%, transparent 70%)', 
-        pointerEvents: 'none' 
-      }} />
+    <Box sx={{ background: DARK.bg, minHeight: '100vh', py: 4, color: DARK.text }}>
+      <Container maxWidth="lg">
+        <Typography variant="h4" fontWeight={800} gutterBottom>
+          Admin Dashboard
+        </Typography>
+        <Typography sx={{ color: DARK.subtle, mb: 3 }}>
+          Live platform metrics, users, jobs, and dispute resolution.
+        </Typography>
 
-      {/* Google Fonts Import */}
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap');
-      `}</style>
+        {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
 
-      <Container maxWidth="lg" sx={{ position: 'relative', zIndex: 1 }}>
-        <motion.div 
-          variants={containerVariants} 
-          initial="hidden" 
-          animate="visible"
-        >
-          {/* Header */}
-          <motion.div variants={itemVariants}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 5 }}>
-              <Box sx={{ 
-                width: 48, 
-                height: 48, 
-                borderRadius: '14px', 
-                background: 'rgba(248,113,113,0.12)', 
-                border: '1px solid rgba(248,113,113,0.25)', 
-                display: 'flex', 
-                alignItems: 'center', 
-                justifyContent: 'center' 
-              }}>
-                <Shield sx={{ color: '#F87171', fontSize: 24 }} />
-              </Box>
-              <Box>
-                <Typography sx={{ 
-                  fontFamily: '"Sora", sans-serif', 
-                  fontWeight: 800, 
-                  fontSize: { xs: '1.5rem', md: '2rem' }, 
-                  color: DARK.text, 
-                  letterSpacing: '-0.03em' 
-                }}>
-                  Admin Dashboard
-                </Typography>
-                <Typography sx={{ color: DARK.muted, fontSize: '0.9rem' }}>
-                  Monitor and manage your marketplace platform
-                </Typography>
-              </Box>
-            </Box>
-          </motion.div>
-
-          {/* Stats Grid */}
-          <Grid container spacing={3} sx={{ mb: 4 }}>
-            <Grid item xs={12} sm={6} md={3}>
-              <StatCard 
-                icon={<People />} 
-                value={stats.totalUsers.toLocaleString()} 
-                label="Total Users" 
-                color="#6EE7B7" 
-                trendValue={12.5} 
-                subtitle={`+${stats.newUsersThisMonth} this month`} 
-              />
-            </Grid>
-            <Grid item xs={12} sm={6} md={3}>
-              <StatCard 
-                icon={<Work />} 
-                value={stats.totalJobs} 
-                label="Total Jobs" 
-                color="#818CF8" 
-                trendValue={8.3} 
-              />
-            </Grid>
-            <Grid item xs={12} sm={6} md={3}>
-              <StatCard 
-                icon={<Schedule />} 
-                value={stats.activeContracts} 
-                label="Active Contracts" 
-                color="#FCD34D" 
-                trendValue={-3} 
-              />
-            </Grid>
-            <Grid item xs={12} sm={6} md={3}>
-              <StatCard 
-                icon={<AttachMoney />} 
-                value={`$${stats.totalRevenue.toLocaleString()}`} 
-                label="Total Revenue" 
-                color="#F87171" 
-                trendValue={18} 
-              />
-            </Grid>
+        <Grid container spacing={3} sx={{ mb: 4 }}>
+          <Grid item xs={12} sm={6} md={3}>
+            <StatCard icon={<People />} value={stats?.totalUsers ?? 0} label="Total Users" color="#818CF8" />
           </Grid>
+          <Grid item xs={12} sm={6} md={3}>
+            <StatCard icon={<Work />} value={`${stats?.openJobs ?? 0} / ${stats?.totalJobs ?? 0}`} label="Open / Total Jobs" color="#6EE7B7" />
+          </Grid>
+          <Grid item xs={12} sm={6} md={3}>
+            <StatCard icon={<AssignmentTurnedIn />} value={`${stats?.activeContracts ?? 0} / ${stats?.totalContracts ?? 0}`} label="Active / Total Contracts" color="#FBBF24" />
+          </Grid>
+          <Grid item xs={12} sm={6} md={3}>
+            <StatCard icon={<AccountBalanceWallet />} value={`₹${financials?.totalContractValue ?? 0}`} label="Total Contract Value" color="#34D399" />
+          </Grid>
+        </Grid>
 
-          {/* Platform Health */}
-          <motion.div variants={itemVariants}>
-            <Paper
-              elevation={0}
-              sx={{ 
-                background: DARK.paper, 
-                border: `1px solid ${DARK.border}`, 
-                borderRadius: '20px', 
-                p: 3, 
-                mb: 3 
-              }}
+        <Paper elevation={0} sx={{ p: 3, mb: 4, background: DARK.paper, border: `1px solid ${DARK.border}`, borderRadius: '16px' }}>
+          <Typography variant="h6" sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, color: DARK.text }}>
+            <Gavel fontSize="small" /> Resolve Disputed Contract
+          </Typography>
+          {disputeErr && <Alert severity="error" sx={{ mb: 2 }}>{disputeErr}</Alert>}
+          {disputeMsg && <Alert severity="success" sx={{ mb: 2 }}>{disputeMsg}</Alert>}
+          <Box component="form" onSubmit={handleResolveDispute} sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
+            <TextField
+              size="small"
+              type="number"
+              label="Contract ID"
+              value={contractId}
+              onChange={(e) => setContractId(e.target.value)}
+              required
+              sx={{ width: 150, input: { color: DARK.text }, label: { color: DARK.subtle } }}
+            />
+            <TextField
+              size="small"
+              select
+              label="Resolution"
+              value={resolution}
+              onChange={(e) => setResolution(e.target.value)}
+              sx={{ width: 170, '& .MuiSelect-select': { color: DARK.text }, label: { color: DARK.subtle } }}
             >
-              <Typography sx={{ 
-                fontFamily: '"Sora", sans-serif', 
-                fontWeight: 700, 
-                color: DARK.text, 
-                fontSize: '1.05rem', 
-                mb: 3 
-              }}>
-                Platform Health
+              <MenuItem value="ACTIVE">ACTIVE</MenuItem>
+              <MenuItem value="COMPLETED">COMPLETED</MenuItem>
+              <MenuItem value="CANCELLED">CANCELLED (Refund unpaid escrow)</MenuItem>
+            </TextField>
+            <TextField
+              size="small"
+              label="Resolution Notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              sx={{ flexGrow: 1, minWidth: 220, input: { color: DARK.text }, label: { color: DARK.subtle } }}
+            />
+            <Button type="submit" variant="contained" disabled={resolving}>
+              {resolving ? 'Resolving...' : 'Resolve'}
+            </Button>
+          </Box>
+        </Paper>
+
+        <Grid container spacing={3}>
+          <Grid item xs={12} md={6}>
+            <Paper elevation={0} sx={{ p: 3, background: DARK.paper, border: `1px solid ${DARK.border}`, borderRadius: '16px' }}>
+              <Typography variant="h6" sx={{ mb: 2, color: DARK.text }}>
+                Users ({users.length})
               </Typography>
-              
-              <Grid container spacing={4}>
-                {[
-                  { label: 'Job Completion Rate', value: stats.completionRate, color: '#6EE7B7' },
-                  { label: 'User Satisfaction', value: stats.userSatisfaction, color: '#818CF8' },
-                  { label: 'Payment Success Rate', value: stats.paymentSuccessRate, color: '#FCD34D' },
-                ].map(({ label, value, color }) => (
-                  <Grid item xs={12} sm={4} key={label}>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                      <Typography sx={{ color: DARK.subtle, fontSize: '0.82rem', fontWeight: 600 }}>
-                        {label}
-                      </Typography>
-                      <Typography sx={{ color, fontSize: '0.82rem', fontWeight: 700 }}>
-                        {value}%
-                      </Typography>
-                    </Box>
-                    <LinearProgress 
-                      variant="determinate" 
-                      value={value} 
-                      sx={{ 
-                        height: 6, 
-                        borderRadius: 3, 
-                        background: 'rgba(148,163,184,0.08)', 
-                        '& .MuiLinearProgress-bar': { 
-                          background: `linear-gradient(90deg, ${color}aa, ${color})`, 
-                          borderRadius: 3 
-                        } 
-                      }} 
-                    />
-                  </Grid>
-                ))}
-              </Grid>
-            </Paper>
-          </motion.div>
-
-          <Grid container spacing={3}>
-            {/* Recent Users Table */}
-            <Grid item xs={12} lg={7}>
-              <motion.div variants={itemVariants}>
-                <Paper
-                  elevation={0}
-                  sx={{ 
-                    background: DARK.paper, 
-                    border: `1px solid ${DARK.border}`, 
-                    borderRadius: '20px', 
-                    p: 3 
-                  }}
-                >
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-                    <Box>
-                      <Typography sx={{ 
-                        fontFamily: '"Sora", sans-serif', 
-                        fontWeight: 700, 
-                        color: DARK.text, 
-                        fontSize: '1.05rem' 
-                      }}>
-                        Recent Users
-                      </Typography>
-                      <Typography sx={{ color: DARK.muted, fontSize: '0.78rem', mt: 0.25 }}>
-                        Latest signups on the platform
-                      </Typography>
-                    </Box>
-                    <Chip 
-                      icon={<PersonAdd sx={{ fontSize: 14 }} />}
-                      label={`${stats.newUsersThisMonth} this month`} 
-                      size="small" 
-                      sx={{ 
-                        background: 'rgba(110,231,183,0.1)', 
-                        color: '#6EE7B7', 
-                        fontWeight: 600, 
-                        fontSize: '0.72rem' 
-                      }} 
-                    />
-                  </Box>
-
-                  <TableContainer>
-                    <Table size="small">
-                      <TableHead>
-                        <TableRow>
-                          {['User', 'Role', 'Status', 'Joined', ''].map(h => (
-                            <TableCell 
-                              key={h} 
-                              sx={{ 
-                                color: DARK.muted, 
-                                fontWeight: 700, 
-                                fontSize: '0.72rem', 
-                                textTransform: 'uppercase', 
-                                letterSpacing: '0.06em', 
-                                borderBottom: `1px solid ${DARK.border}`, 
-                                py: 1.5 
-                              }}
-                            >
-                              {h}
-                            </TableCell>
-                          ))}
+              {users.length === 0 ? (
+                <Typography sx={{ color: DARK.subtle }}>No users found.</Typography>
+              ) : (
+                <TableContainer>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell sx={{ color: DARK.subtle }}>Name</TableCell>
+                        <TableCell sx={{ color: DARK.subtle }}>Email</TableCell>
+                        <TableCell sx={{ color: DARK.subtle }}>Role</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {users.map((u) => (
+                        <TableRow key={u.id}>
+                          <TableCell sx={{ color: DARK.text }}>{u.name}</TableCell>
+                          <TableCell sx={{ color: DARK.subtle }}>{u.email}</TableCell>
+                          <TableCell>
+                            <Chip label={u.role} size="small" color={u.role === 'ADMIN' ? 'error' : u.role === 'CLIENT' ? 'success' : 'primary'} />
+                          </TableCell>
                         </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {recentUsers.map(user => (
-                          <TableRow 
-                            key={user.id} 
-                            sx={{ 
-                              '& td': { borderBottom: `1px solid ${DARK.border}` }, 
-                              '&:last-child td': { borderBottom: 'none' }, 
-                              '&:hover': { background: DARK.surface } 
-                            }}
-                          >
-                            <TableCell sx={{ py: 2 }}>
-                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                                <Avatar sx={{ 
-                                  width: 32, 
-                                  height: 32, 
-                                  fontSize: '0.8rem', 
-                                  fontFamily: '"Sora", sans-serif', 
-                                  fontWeight: 700, 
-                                  background: `linear-gradient(135deg, ${roleColors[user.role]}, ${roleColors[user.role]}99)` 
-                                }}>
-                                  {user.name[0]}
-                                </Avatar>
-                                <Box>
-                                  <Typography sx={{ color: DARK.text, fontWeight: 600, fontSize: '0.85rem' }}>
-                                    {user.name}
-                                  </Typography>
-                                  <Typography sx={{ color: DARK.muted, fontSize: '0.72rem' }}>
-                                    {user.email}
-                                  </Typography>
-                                </Box>
-                              </Box>
-                            </TableCell>
-                            <TableCell>
-                              {getRoleBadge(user.role)}
-                            </TableCell>
-                            <TableCell>
-                              <Chip 
-                                label={user.status} 
-                                size="small" 
-                                sx={{ 
-                                  background: user.status === 'active' ? 'rgba(110,231,183,0.1)' : 'rgba(252,211,77,0.1)', 
-                                  color: user.status === 'active' ? '#6EE7B7' : '#FCD34D', 
-                                  fontWeight: 700, 
-                                  fontSize: '0.68rem', 
-                                  height: 20, 
-                                  textTransform: 'capitalize' 
-                                }} 
-                              />
-                            </TableCell>
-                            <TableCell sx={{ color: DARK.muted, fontSize: '0.78rem' }}>
-                              {user.joined}
-                            </TableCell>
-                            <TableCell>
-                              <IconButton size="small" sx={{ color: DARK.muted }}>
-                                <MoreVert fontSize="small" />
-                              </IconButton>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </TableContainer>
-                </Paper>
-              </motion.div>
-            </Grid>
-
-            {/* Recent Jobs */}
-            <Grid item xs={12} lg={5}>
-              <motion.div variants={itemVariants}>
-                <Paper
-                  elevation={0}
-                  sx={{ 
-                    background: DARK.paper, 
-                    border: `1px solid ${DARK.border}`, 
-                    borderRadius: '20px', 
-                    p: 3 
-                  }}
-                >
-                  <Typography sx={{ 
-                    fontFamily: '"Sora", sans-serif', 
-                    fontWeight: 700, 
-                    color: DARK.text, 
-                    fontSize: '1.05rem', 
-                    mb: 3 
-                  }}>
-                    Recent Job Posts
-                  </Typography>
-
-                  {recentJobs.map(job => (
-                    <Box 
-                      key={job.id} 
-                      sx={{ 
-                        p: 2.5, 
-                        borderRadius: '12px', 
-                        background: DARK.surface, 
-                        border: `1px solid ${DARK.border}`, 
-                        mb: 2,
-                        transition: 'all 0.2s ease',
-                        '&:hover': {
-                          borderColor: 'rgba(110,231,183,0.3)',
-                          transform: 'translateX(4px)',
-                        }
-                      }}
-                    >
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1 }}>
-                        <Typography sx={{ 
-                          fontFamily: '"Sora", sans-serif', 
-                          fontWeight: 700, 
-                          color: DARK.text, 
-                          fontSize: '0.88rem', 
-                          flex: 1, 
-                          pr: 1 
-                        }}>
-                          {job.title}
-                        </Typography>
-                        <Chip 
-                          label={job.status.replace('_', ' ')} 
-                          size="small" 
-                          sx={{ 
-                            background: `${jobStatusColors[job.status]}15`, 
-                            color: jobStatusColors[job.status], 
-                            fontWeight: 700, 
-                            fontSize: '0.65rem', 
-                            height: 20, 
-                            flexShrink: 0 
-                          }} 
-                        />
-                      </Box>
-
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <Box sx={{ display: 'flex', gap: 2 }}>
-                          <Typography sx={{ color: DARK.muted, fontSize: '0.75rem' }}>
-                            {job.client}
-                          </Typography>
-                          <Typography sx={{ color: DARK.muted, fontSize: '0.75rem' }}>
-                            {job.proposals} proposals
-                          </Typography>
-                        </Box>
-                        <Typography sx={{ 
-                          fontFamily: '"Sora", sans-serif', 
-                          fontWeight: 800, 
-                          color: '#6EE7B7', 
-                          fontSize: '0.95rem' 
-                        }}>
-                          ${job.budget.toLocaleString()}
-                        </Typography>
-                      </Box>
-                    </Box>
-                  ))}
-                </Paper>
-              </motion.div>
-            </Grid>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+            </Paper>
           </Grid>
-        </motion.div>
+
+          <Grid item xs={12} md={6}>
+            <Paper elevation={0} sx={{ p: 3, background: DARK.paper, border: `1px solid ${DARK.border}`, borderRadius: '16px' }}>
+              <Typography variant="h6" sx={{ mb: 2, color: DARK.text }}>
+                Jobs ({jobs.length})
+              </Typography>
+              {jobs.length === 0 ? (
+                <Typography sx={{ color: DARK.subtle }}>No jobs posted yet.</Typography>
+              ) : (
+                <TableContainer>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell sx={{ color: DARK.subtle }}>Title</TableCell>
+                        <TableCell sx={{ color: DARK.subtle }}>Budget</TableCell>
+                        <TableCell sx={{ color: DARK.subtle }}>Status</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {jobs.map((j) => (
+                        <TableRow key={j.id}>
+                          <TableCell sx={{ color: DARK.text }}>{j.title}</TableCell>
+                          <TableCell sx={{ color: DARK.subtle }}>₹{j.budget}</TableCell>
+                          <TableCell>
+                            <Chip label={j.status} size="small" />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+            </Paper>
+          </Grid>
+        </Grid>
       </Container>
     </Box>
   );
