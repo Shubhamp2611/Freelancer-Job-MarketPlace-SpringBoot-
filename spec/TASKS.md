@@ -25,7 +25,7 @@ After EVERY task: update `docs/EXPLAINER.md`, run the relevant check, and commit
 ## Phase 1 — Backend Hardening
 - [x] **T-101 Tighten `GlobalExceptionHandler`.** Return a generic message on `500` (log exception server-side), avoid exposing internal messages, and preserve `403`/`400` structured JSON shape. Optionally introduce domain exceptions for `404`/`409` if keeping the diff small.
   Done when: unhandled `Exception` returns `500` without leaking internal exception messages.
-- [ ] **T-102 Lock down `ProposalController` admin routes.** Restrict `GET /api/proposals` and `GET /api/proposals/status/{status}` to `ROLE_ADMIN` (in both `SecurityConfig` and/or controller guard), and verify `GET /api/jobs/status/{status}` access rule matches `SPEC.md`.
+- [x] **T-102 Lock down `ProposalController` admin routes.** Restrict `GET /api/proposals` and `GET /api/proposals/status/{status}` to `ROLE_ADMIN` (in both `SecurityConfig` and/or controller guard), and verify `GET /api/jobs/status/{status}` access rule matches `SPEC.md`.
   Done when: non-admin calls to `GET /api/proposals` return `403 Forbidden`, while `ADMIN` succeeds.
 - [ ] **T-103 Externalize CORS & upload path config.** Wire `SecurityConfig.corsConfigurationSource()` (and `WebSocketConfig` origins) to `app.cors.allowed-origins` with localhost default for dev; wire `ProfileController.uploadProfilePicture()` to `app.file.upload-dir`, validate file magic bytes (PNG/JPEG/WebP), and use safe filenames.
   Done when: CORS origins and upload directory come from configuration and spoofed content types are rejected.

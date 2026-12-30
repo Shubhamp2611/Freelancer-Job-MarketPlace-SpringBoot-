@@ -113,7 +113,7 @@ Auth header: `Authorization: Bearer <jwt>` (stateless).
 | GET | `/api/jobs` | public | List all jobs (optional `?status=`) | 200 |
 | GET | `/api/jobs/open` | public | List `OPEN` jobs (newest first) | 200 |
 | GET | `/api/jobs/search` | public | Filtered/paginated search (`keyword`, `type`, `minBudget`, `maxBudget`, `page`, `size`, `sortBy`, `direction`) | 200 |
-| GET | `/api/jobs/status/{status}` | public (`ROLE_CLIENT` in SecurityConfig!) | Jobs by status — see known issues | 200 |
+| GET | `/api/jobs/status/{status}` | public | Jobs by status | 200 |
 | GET | `/api/jobs/{jobId}` | public | Single job detail | 200 |
 | GET | `/api/jobs/my-jobs` | `ROLE_CLIENT` | Jobs posted by current client | 200 |
 | POST | `/api/jobs` | `ROLE_CLIENT` | Create job | 200 |
@@ -121,8 +121,8 @@ Auth header: `Authorization: Bearer <jwt>` (stateless).
 | DELETE | `/api/jobs/{jobId}` | `ROLE_CLIENT` (owner) | Soft-cancel job (`CANCELLED`, only while `OPEN`) | 204 |
 | GET | `/api/jobs/{jobId}/recommended-freelancers` | `ROLE_CLIENT` | Top 10 explainable matches (`0–100` score) | 200 |
 | POST | `/api/proposals` | `FREELANCER` | Submit proposal (job must be `OPEN`, no duplicate, not own job) | 200 |
-| GET | `/api/proposals` | authenticated *(gap: should be `ADMIN`)* | List all proposals (optional `?status=`) | 200 |
-| GET | `/api/proposals/status/{status}` | authenticated *(gap: should be `ADMIN`)* | Proposals by status | 200 |
+| GET | `/api/proposals` | `ROLE_ADMIN` | List all proposals (optional `?status=`) | 200 |
+| GET | `/api/proposals/status/{status}` | `ROLE_ADMIN` | Proposals by status | 200 |
 | GET | `/api/proposals/{proposalId}` | freelancer or job owner | Proposal detail | 200 |
 | GET | `/api/proposals/job/{jobId}` | `CLIENT` (owner) | Proposals for a job | 200 |
 | GET | `/api/proposals/my-proposals` | `FREELANCER` | Current freelancer's proposals | 200 |
