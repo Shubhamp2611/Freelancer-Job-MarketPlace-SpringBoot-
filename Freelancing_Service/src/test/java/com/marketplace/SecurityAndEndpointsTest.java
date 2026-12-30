@@ -1,6 +1,11 @@
 package com.marketplace;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import java.util.Map;
+import org.springframework.http.ResponseEntity;
+import com.marketplace.exception.GlobalExceptionHandler;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -101,5 +106,15 @@ class SecurityAndEndpointsTest {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.openapi").exists());
+    }
+
+    @Test
+    void unhandledExceptionReturns500WithoutLeakingInternalMessage() {
+        ResponseEntity<Map<String, Object>> response = new GlobalExceptionHandler()
+                .handleException(new Exception("internal-sql-secret-detail"));
+        assertEquals(500, response.getStatusCode().value());
+        assertEquals("Internal Server Error", response.getBody().get("error"));
+        assertEquals("An unexpected error occurred", response.getBody().get("message"));
+        assertFalse(response.getBody().toString().contains("internal-sql-secret-detail"));
     }
 }
