@@ -1,6 +1,6 @@
 package com.marketplace.auth;
 
-import jakarta.transaction.Transactional;
+import jakarta.transaction.Transactional;  // Add this import
 import java.time.Instant;
 import java.util.UUID;
 
@@ -13,49 +13,61 @@ import com.marketplace.user.User;
 import com.marketplace.user.UserRepository;
 
 @Service
+@Transactional  // Add this annotation
 public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final EmailVerificationTokenRepository emailVerificationTokenRepository;
 
     private final long REFRESH_TOKEN_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
     public AuthService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
                        JwtUtil jwtUtil,
-                       RefreshTokenRepository refreshTokenRepository) {
+                       RefreshTokenRepository refreshTokenRepository,
+                       PasswordResetTokenRepository passwordResetTokenRepository,
+                       EmailVerificationTokenRepository emailVerificationTokenRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
         this.refreshTokenRepository = refreshTokenRepository;
+        this.passwordResetTokenRepository = passwordResetTokenRepository;
+        this.emailVerificationTokenRepository = emailVerificationTokenRepository;
     }
 
-    @Transactional
+    @Transactional  // Add to each method
     public AuthResponse register(RegistrationRequest request) {
-        System.out.println("=== Starting registration ===");
-        
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new RuntimeException("Email already registered");
         }
 
-        // Create user
+        Role requestedRole = request.getRole() != null ? request.getRole() : Role.USER;
+        if (requestedRole == Role.ADMIN) {
+            throw new RuntimeException("Cannot self-register as ADMIN");
+        }
+
         User user = new User();
         user.setName(request.getName());
         user.setEmail(request.getEmail());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setRole(request.getRole() != null ? request.getRole() : Role.USER);
+        user.setRole(requestedRole);
 
-        System.out.println("Saving user...");
-        User savedUser = userRepository.save(user);
-        System.out.println("User saved with ID: " + savedUser.getId());
+        userRepository.save(user);
 
-        // Generate tokens
-        return generateTokens(savedUser);
+        EmailVerificationToken verification = new EmailVerificationToken();
+        verification.setUser(user);
+        verification.setToken(UUID.randomUUID().toString());
+        verification.setExpiryDate(Instant.now().plusMillis(24 * 60 * 60 * 1000L));
+        emailVerificationTokenRepository.save(verification);
+
+        return generateTokens(user);
     }
 
-    @Transactional
+    @Transactional  // Add to each method
     public AuthResponse login(AuthRequest request) {
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new RuntimeException("User not found"));
@@ -67,33 +79,7 @@ public class AuthService {
         return generateTokens(user);
     }
 
-    @Transactional
-    private AuthResponse generateTokens(User user) {
-        System.out.println("Generating tokens for user ID: " + user.getId());
-        
-        String accessToken = jwtUtil.generateToken(user.getEmail());
-
-        // Create refresh token
-        RefreshToken refreshToken = new RefreshToken();
-        refreshToken.setUser(user);
-        refreshToken.setToken(UUID.randomUUID().toString());
-        refreshToken.setExpiryDate(Instant.now().plusMillis(REFRESH_TOKEN_DURATION_MS));
-
-        // Remove old tokens
-        try {
-            refreshTokenRepository.deleteByUser(user);
-        } catch (Exception e) {
-            System.out.println("No old tokens to delete: " + e.getMessage());
-        }
-        
-        // Save refresh token
-        RefreshToken savedToken = refreshTokenRepository.save(refreshToken);
-        System.out.println("Refresh token saved with ID: " + savedToken.getId());
-
-        return new AuthResponse(accessToken, refreshToken.getToken(), user.getEmail());
-    }
-
-    @Transactional
+    @Transactional  // Add to each method
     public AuthResponse refreshToken(String refreshToken) {
         RefreshToken tokenEntity = refreshTokenRepository.findByToken(refreshToken)
                 .orElseThrow(() -> new RuntimeException("Refresh token not found"));
@@ -105,5 +91,61 @@ public class AuthService {
 
         String newAccessToken = jwtUtil.generateToken(tokenEntity.getUser().getEmail());
         return new AuthResponse(newAccessToken, refreshToken, tokenEntity.getUser().getEmail());
+    }
+
+    @Transactional  // Add to each method
+    private AuthResponse generateTokens(User user) {
+        String accessToken = jwtUtil.generateToken(user.getEmail());
+
+        // create refresh token
+        RefreshToken refreshToken = new RefreshToken();
+        refreshToken.setUser(user);
+        refreshToken.setToken(UUID.randomUUID().toString());
+        refreshToken.setExpiryDate(Instant.now().plusMillis(REFRESH_TOKEN_DURATION_MS));
+
+        refreshTokenRepository.deleteByUser(user); // remove old token
+        refreshTokenRepository.save(refreshToken);
+
+        return new AuthResponse(accessToken, refreshToken.getToken(), user.getEmail());
+    }
+
+    public String createPasswordResetToken(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        PasswordResetToken resetToken = new PasswordResetToken();
+        resetToken.setUser(user);
+        resetToken.setToken(UUID.randomUUID().toString());
+        resetToken.setExpiryDate(Instant.now().plusMillis(30 * 60 * 1000L)); // 30 minutes
+        passwordResetTokenRepository.save(resetToken);
+        return resetToken.getToken();
+    }
+
+    public void resetPassword(String token, String newPassword) {
+        if (newPassword == null || newPassword.length() < 6) {
+            throw new RuntimeException("Password must be at least 6 characters");
+        }
+        PasswordResetToken resetToken = passwordResetTokenRepository.findByToken(token)
+                .orElseThrow(() -> new RuntimeException("Invalid reset token"));
+        if (resetToken.isUsed() || resetToken.getExpiryDate().isBefore(Instant.now())) {
+            throw new RuntimeException("Reset token is expired or already used");
+        }
+        User user = resetToken.getUser();
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+        resetToken.setUsed(true);
+        passwordResetTokenRepository.save(resetToken);
+    }
+
+    public void verifyEmail(String token) {
+        EmailVerificationToken verification = emailVerificationTokenRepository.findByToken(token)
+                .orElseThrow(() -> new RuntimeException("Invalid verification token"));
+        if (verification.isUsed() || verification.getExpiryDate().isBefore(Instant.now())) {
+            throw new RuntimeException("Verification token is expired or already used");
+        }
+        User user = verification.getUser();
+        user.setEmailVerified(true);
+        userRepository.save(user);
+        verification.setUsed(true);
+        emailVerificationTokenRepository.save(verification);
     }
 }

@@ -3,15 +3,22 @@ package com.marketplace.contract;
 import com.marketplace.job.Job;
 import com.marketplace.job.JobRepository;
 import com.marketplace.job.JobStatus;
+import com.marketplace.payment.LedgerEntry;
+import com.marketplace.payment.LedgerEntryRepository;
+import com.marketplace.payment.LedgerEntryType;
+import com.marketplace.payment.LedgerStatus;
 import com.marketplace.proposal.Proposal;
 import com.marketplace.proposal.ProposalRepository;
 import com.marketplace.proposal.ProposalStatus;
 import com.marketplace.user.User;
 import com.marketplace.user.UserRepository;
 import jakarta.transaction.Transactional;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -26,19 +33,25 @@ public class ContractService {
     private final JobRepository jobRepository;
     private final UserRepository userRepository;
     private final ContractMessageRepository messageRepository;
+    private final LedgerEntryRepository ledgerRepository;
+    private final SimpMessagingTemplate messagingTemplate;
     
     public ContractService(ContractRepository contractRepository,
                           MilestoneRepository milestoneRepository,
                           ProposalRepository proposalRepository,
                           JobRepository jobRepository,
                           UserRepository userRepository,
-                          ContractMessageRepository messageRepository) {
+                          ContractMessageRepository messageRepository,
+                          LedgerEntryRepository ledgerRepository,
+                          SimpMessagingTemplate messagingTemplate) {
         this.contractRepository = contractRepository;
         this.milestoneRepository = milestoneRepository;
         this.proposalRepository = proposalRepository;
         this.jobRepository = jobRepository;
         this.userRepository = userRepository;
         this.messageRepository = messageRepository;
+        this.ledgerRepository = ledgerRepository;
+        this.messagingTemplate = messagingTemplate;
     }
     
     // Create contract from accepted proposal
@@ -51,7 +64,7 @@ public class ContractService {
         
         // Verify client owns the proposal
         if (!proposal.getJob().getClient().getId().equals(clientId)) {
-            throw new RuntimeException("You can only create contracts from your own job proposals");
+            throw new AccessDeniedException("You can only create contracts from your own job proposals");
         }
         
         // Verify proposal is accepted
@@ -64,6 +77,10 @@ public class ContractService {
             throw new RuntimeException("Contract already exists for this proposal");
         }
         
+        BigDecimal totalAmount = proposal.getProposedPrice();
+        BigDecimal platformFee = totalAmount.multiply(new BigDecimal("0.10")).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal freelancerEarnings = totalAmount.subtract(platformFee);
+
         // Create contract
         Contract contract = new Contract();
         contract.setProposal(proposal);
@@ -72,9 +89,11 @@ public class ContractService {
         contract.setJob(proposal.getJob());
         contract.setTitle(request.getTitle());
         contract.setDescription(request.getDescription());
-        contract.setTotalAmount(proposal.getProposedPrice());
+        contract.setTotalAmount(totalAmount);
+        contract.setPlatformFee(platformFee);
+        contract.setFreelancerEarnings(freelancerEarnings);
         contract.setStartDate(request.getStartDate());
-        contract.setDueDate(request.getDueDate());
+        contract.setDeadline(request.getDeadline());
         contract.setStatus(ContractStatus.ACTIVE);
         
         Contract savedContract = contractRepository.save(contract);
@@ -88,7 +107,7 @@ public class ContractService {
         }
         
         // Create system message
-        createSystemMessage(savedContract, "Contract created. Awaiting escrow funding.");
+        createSystemMessage(savedContract, client, "Contract created. Awaiting escrow funding.");
         
         return convertToDTO(savedContract);
     }
@@ -101,30 +120,23 @@ public class ContractService {
         // Verify user is part of the contract
         if (!contract.getClient().getId().equals(userId) && 
             !contract.getFreelancer().getId().equals(userId)) {
-            throw new RuntimeException("You don't have permission to view this contract");
+            throw new AccessDeniedException("You don't have permission to view this contract");
         }
         
         return convertToDTO(contract);
     }
     
- // Add this missing method to ContractService.java
-    public List<MilestoneResponseDTO> getMilestones1(Long contractId, Long userId) {
+    // Get milestones for a contract
+    public List<Milestone> getMilestones(Long contractId, Long userId) {
         Contract contract = contractRepository.findById(contractId)
                 .orElseThrow(() -> new RuntimeException("Contract not found"));
-        
-        // Verify user is part of the contract
-        if (!contract.getClient().getId().equals(userId) && 
+        if (!contract.getClient().getId().equals(userId) &&
             !contract.getFreelancer().getId().equals(userId)) {
-            throw new RuntimeException("You don't have permission to view milestones");
+            throw new AccessDeniedException("You don't have permission to view milestones for this contract");
         }
-        
-        List<Milestone> milestones = milestoneRepository.findByContractOrderBySequenceAsc(contract);
-        
-        return milestones.stream()
-                .map(this::convertMilestoneToDTO)
-                .collect(Collectors.toList());
+        return milestoneRepository.findByContractOrderBySequenceAsc(contract);
     }
-    
+
     // Get contracts for current user
     public List<ContractResponseDTO> getMyContracts(Long userId) {
         User user = userRepository.findById(userId)
@@ -157,11 +169,11 @@ public class ContractService {
         
         // Verify client owns the contract
         if (!contract.getClient().getId().equals(clientId)) {
-            throw new RuntimeException("Only the client can fund the escrow");
+            throw new AccessDeniedException("Only the client can fund the escrow");
         }
         
         // Check if already funded
-        if (contract.getEscrowFunded()) {
+        if (Boolean.TRUE.equals(contract.getEscrowFunded())) {
             throw new RuntimeException("Escrow is already funded");
         }
         
@@ -169,26 +181,31 @@ public class ContractService {
         if (contract.getStatus() != ContractStatus.ACTIVE) {
             throw new RuntimeException("Cannot fund escrow for a non-active contract");
         }
-        
-        // In real implementation, integrate with payment gateway
-        // For now, just mark as funded
+
+        // Defense-in-depth: require a COMPLETED ESCROW_HOLD ledger entry
+        LedgerEntry holdEntry = ledgerRepository.findByIdempotencyKey("escrow-hold-" + contractId)
+                .orElseThrow(() -> new IllegalStateException("Escrow cannot be funded without a verified payment"));
+        if (holdEntry.getStatus() != LedgerStatus.COMPLETED) {
+            throw new IllegalStateException("Escrow payment is not completed");
+        }
+
         contract.setEscrowFunded(true);
-        contract.setAmountInEscrow(contract.getTotalAmount()); // ADD THIS LINE
+        contract.setEscrowFundedAt(LocalDateTime.now());
+        contract.setAmountInEscrow(contract.getTotalAmount());
+
+        List<Milestone> pendingMilestones = milestoneRepository.findByContractAndStatus(contract, MilestoneStatus.PENDING);
+        for (Milestone m : pendingMilestones) {
+            m.setStatus(MilestoneStatus.IN_PROGRESS);
+        }
+        milestoneRepository.saveAll(pendingMilestones);
         
         Contract savedContract = contractRepository.save(contract);
         
         // Create system messages
-        createSystemMessage(savedContract, "Escrow funded by client. Work can begin.");
-        createSystemMessage(savedContract, "Funds: $" + savedContract.getTotalAmount() + 
+        createSystemMessage(savedContract, savedContract.getClient(), "Escrow funded by client. Work can begin.");
+        createSystemMessage(savedContract, savedContract.getClient(), "Funds: $" + savedContract.getTotalAmount() + 
                               " (Freelancer earnings: $" + savedContract.getFreelancerEarnings() + 
                               ", Platform fee: $" + savedContract.getPlatformFee() + ")");
-        
-        List<Milestone> milestones = milestoneRepository.findByContractOrderBySequenceAsc(contract);
-        if (!milestones.isEmpty()) {
-            Milestone firstMilestone = milestones.get(0);
-            firstMilestone.setStatus(MilestoneStatus.IN_PROGRESS);
-            milestoneRepository.save(firstMilestone);
-        }
         
         return convertToDTO(savedContract);
     }
@@ -202,11 +219,18 @@ public class ContractService {
         
         // Verify freelancer owns the contract
         if (!contract.getFreelancer().getId().equals(freelancerId)) {
-            throw new RuntimeException("Only the freelancer can submit milestones");
+            throw new AccessDeniedException("Only the freelancer can submit milestones");
+        }
+        if (contract.getStatus() != ContractStatus.ACTIVE) {
+            throw new RuntimeException("Contract is not active");
+        }
+        if (!Boolean.TRUE.equals(contract.getEscrowFunded())) {
+            throw new RuntimeException("Escrow must be funded before submitting milestones");
         }
         
         // Check milestone status
-        if (milestone.getStatus() != MilestoneStatus.IN_PROGRESS) {
+        if (milestone.getStatus() != MilestoneStatus.IN_PROGRESS &&
+            milestone.getStatus() != MilestoneStatus.REVISION_REQUESTED) {
             throw new RuntimeException("Milestone is not in progress");
         }
         
@@ -216,7 +240,7 @@ public class ContractService {
         milestoneRepository.save(milestone);
         
         // Create system message
-        createSystemMessage(contract, "Milestone submitted: " + milestone.getTitle() + 
+        createSystemMessage(contract, contract.getFreelancer(), "Milestone submitted: " + milestone.getTitle() + 
                               " ($" + milestone.getAmount() + ")");
         
         return convertToDTO(contract);
@@ -231,7 +255,10 @@ public class ContractService {
         
         // Verify client owns the contract
         if (!contract.getClient().getId().equals(clientId)) {
-            throw new RuntimeException("Only the client can approve milestones");
+            throw new AccessDeniedException("Only the client can approve milestones");
+        }
+        if (!Boolean.TRUE.equals(contract.getEscrowFunded())) {
+            throw new RuntimeException("Escrow must be funded before approving milestones");
         }
         
         // Check milestone status
@@ -239,38 +266,34 @@ public class ContractService {
             throw new RuntimeException("Milestone is not submitted for review");
         }
         
-        milestone.setStatus(MilestoneStatus.APPROVED);
+        milestone.setStatus(MilestoneStatus.PAID);
         milestone.setClientFeedback(feedback);
         
-        // FIX 1: Calculate with platform fee deduction
-        BigDecimal platformFee = milestone.getAmount().multiply(new BigDecimal("0.10"));
-        BigDecimal freelancerAmount = milestone.getAmount().subtract(platformFee);
-        
-        BigDecimal newPaidAmount = contract.getAmountPaidToFreelancer().add(freelancerAmount);
-        BigDecimal newEscrowAmount = contract.getAmountInEscrow().subtract(milestone.getAmount());
-        
-        contract.setAmountPaidToFreelancer(newPaidAmount);
-        contract.setAmountInEscrow(newEscrowAmount);
+        // Release payment to freelancer
+        BigDecimal currentPaid = contract.getAmountPaidToFreelancer() != null ? contract.getAmountPaidToFreelancer() : BigDecimal.ZERO;
+        BigDecimal currentEscrow = contract.getAmountInEscrow() != null ? contract.getAmountInEscrow() : BigDecimal.ZERO;
+        contract.setAmountPaidToFreelancer(currentPaid.add(milestone.getAmount()));
+        contract.setAmountInEscrow(currentEscrow.subtract(milestone.getAmount()).max(BigDecimal.ZERO));
         
         milestoneRepository.save(milestone);
         Contract savedContract = contractRepository.save(contract);
-        
-        // FIX 3: Start next milestone automatically
-        List<Milestone> allMilestones = milestoneRepository.findByContractOrderBySequenceAsc(contract);
-        for (int i = 0; i < allMilestones.size(); i++) {
-            if (allMilestones.get(i).getId().equals(milestoneId) && i + 1 < allMilestones.size()) {
-                Milestone nextMilestone = allMilestones.get(i + 1);
-                if (nextMilestone.getStatus() == MilestoneStatus.PENDING) {
-                    nextMilestone.setStatus(MilestoneStatus.IN_PROGRESS);
-                    milestoneRepository.save(nextMilestone);
-                }
-                break;
-            }
+
+        String releaseKey = "milestone-release-" + milestone.getId();
+        if (ledgerRepository.findByIdempotencyKey(releaseKey).isEmpty()) {
+            LedgerEntry entry = new LedgerEntry();
+            entry.setContract(savedContract);
+            entry.setMilestone(milestone);
+            entry.setUser(savedContract.getFreelancer());
+            entry.setEntryType(LedgerEntryType.MILESTONE_RELEASE);
+            entry.setAmount(milestone.getAmount());
+            entry.setIdempotencyKey(releaseKey);
+            entry.setStatus(LedgerStatus.COMPLETED);
+            ledgerRepository.save(entry);
         }
         
-        createSystemMessage(savedContract, "Milestone approved: " + milestone.getTitle() + 
-                              " ($" + freelancerAmount + " released to freelancer, $" + 
-                              platformFee + " platform fee)");
+        // Create system message
+        createSystemMessage(savedContract, savedContract.getClient(), "Milestone approved: " + milestone.getTitle() + 
+                              " ($" + milestone.getAmount() + " released to freelancer)");
         
         return convertToDTO(savedContract);
     }
@@ -284,7 +307,10 @@ public class ContractService {
         
         // Verify client owns the contract
         if (!contract.getClient().getId().equals(clientId)) {
-            throw new RuntimeException("Only the client can request revisions");
+            throw new AccessDeniedException("Only the client can request revisions");
+        }
+        if (milestone.getStatus() != MilestoneStatus.SUBMITTED) {
+            throw new RuntimeException("Can only request revision for a submitted milestone");
         }
         
         milestone.setStatus(MilestoneStatus.REVISION_REQUESTED);
@@ -292,105 +318,54 @@ public class ContractService {
         
         milestoneRepository.save(milestone);
         
-        createSystemMessage(contract, "Revision requested for milestone: " + milestone.getTitle());
+        createSystemMessage(contract, contract.getClient(), "Revision requested for milestone: " + milestone.getTitle());
         
         return convertToDTO(contract);
     }
     
-// In ContractService.java, replace the completeContract method:
-public ContractResponseDTO completeContract(Long contractId, Long clientId, 
-                                            Integer rating, String review) {
-    Contract contract = contractRepository.findById(contractId)
-            .orElseThrow(() -> new RuntimeException("Contract not found"));
-    
-    // Verify client owns the contract
-    if (!contract.getClient().getId().equals(clientId)) {
-        throw new RuntimeException("Only the client can complete the contract");
-    }
-    
-    // Check if contract is already completed
-    if (contract.getStatus() == ContractStatus.COMPLETED) {
-        throw new RuntimeException("Contract is already completed");
-    }
-    
-    // EMERGENCY FIX: Skip milestone checks for testing
-    System.out.println("⚠️ EMERGENCY FIX: Skipping milestone checks for contract " + contractId);
-    
-    // Get all milestones
-    List<Milestone> milestones = milestoneRepository.findByContract(contract);
-    
-    // Auto-process all milestones
-    BigDecimal totalReleased = BigDecimal.ZERO;
-    
-    for (Milestone milestone : milestones) {
-        System.out.println("Processing milestone " + milestone.getId() + 
-                          ": status=" + milestone.getStatus() + 
-                          ", amount=$" + milestone.getAmount());
+    // Complete contract (client action)
+    public ContractResponseDTO completeContract(Long contractId, Long clientId, 
+                                                Integer rating, String review) {
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new RuntimeException("Contract not found"));
         
-        // Skip if already paid
-        if (milestone.getStatus() == MilestoneStatus.PAID) {
-            continue;
+        // Verify client owns the contract
+        if (!contract.getClient().getId().equals(clientId)) {
+            throw new AccessDeniedException("Only the client can complete the contract");
+        }
+        if (contract.getStatus() != ContractStatus.ACTIVE) {
+            throw new RuntimeException("Only active contracts can be completed");
+        }
+        if (rating != null && (rating < 1 || rating > 5)) {
+            throw new RuntimeException("Rating must be between 1 and 5");
         }
         
-        // Mark milestone as approved and paid
-        milestone.setStatus(MilestoneStatus.PAID);
+        // Check if all milestones are completed
+        List<Milestone> milestones = milestoneRepository.findByContract(contract);
+        boolean allMilestonesCompleted = milestones.stream()
+                .allMatch(m -> m.getStatus() == MilestoneStatus.PAID || 
+                              m.getStatus() == MilestoneStatus.COMPLETED);
         
-        if (milestone.getDeliverables() == null) {
-            milestone.setDeliverables("Auto-completed as part of contract completion");
+        if (!allMilestonesCompleted) {
+            throw new RuntimeException("Cannot complete contract with pending milestones");
         }
         
-        if (milestone.getClientFeedback() == null) {
-            milestone.setClientFeedback("Auto-approved upon contract completion");
-        }
-        
-        milestone.setCompletedAt(LocalDateTime.now());
-        milestone.setPaidAt(LocalDateTime.now());
-        
-        // Calculate payment (deduct 10% platform fee)
-        BigDecimal platformFee = milestone.getAmount().multiply(new BigDecimal("0.10"));
-        BigDecimal freelancerAmount = milestone.getAmount().subtract(platformFee);
-        
-        totalReleased = totalReleased.add(freelancerAmount);
-        
-        System.out.println("  → Releasing: $" + freelancerAmount + " to freelancer, $" + 
-                          platformFee + " platform fee");
-    }
-    
-    // Update contract payments
-    contract.setAmountPaidToFreelancer(contract.getAmountPaidToFreelancer().add(totalReleased));
-    contract.setAmountInEscrow(BigDecimal.ZERO); // Release all escrow
-    
-    // Update contract status
-    contract.setStatus(ContractStatus.COMPLETED);
-    contract.setCompletedAt(LocalDateTime.now());
-    
-    // Add review and rating if provided
-    if (rating != null) {
+        contract.setStatus(ContractStatus.COMPLETED);
+        contract.setCompletedAt(LocalDateTime.now());
         contract.setClientRating(rating);
-    }
-    if (review != null) {
         contract.setClientReview(review);
+        
+        // Update job status
+        Job job = contract.getJob();
+        job.setStatus(JobStatus.COMPLETED);
+        jobRepository.save(job);
+        
+        Contract savedContract = contractRepository.save(contract);
+        
+        createSystemMessage(savedContract, savedContract.getClient(), "Contract completed successfully!");
+        
+        return convertToDTO(savedContract);
     }
-    
-    // Update job status
-    Job job = contract.getJob();
-    job.setStatus(JobStatus.COMPLETED);
-    jobRepository.save(job);
-    
-    // Save all changes
-    milestoneRepository.saveAll(milestones);
-    Contract savedContract = contractRepository.save(contract);
-    
-    // Create system message
-    createSystemMessage(savedContract, 
-        "Contract completed! $" + totalReleased + " released to freelancer. " +
-        "All milestones auto-processed.");
-    
-    System.out.println("✅ Contract " + contractId + " completed successfully with emergency fix!");
-    
-    return convertToDTO(savedContract);
-}
-    
     
     // Submit review (freelancer action)
     public ContractResponseDTO submitReview(Long contractId, Long freelancerId, 
@@ -400,7 +375,13 @@ public ContractResponseDTO completeContract(Long contractId, Long clientId,
         
         // Verify freelancer owns the contract
         if (!contract.getFreelancer().getId().equals(freelancerId)) {
-            throw new RuntimeException("Only the freelancer can submit review");
+            throw new AccessDeniedException("Only the freelancer can submit review");
+        }
+        if (contract.getStatus() != ContractStatus.COMPLETED) {
+            throw new RuntimeException("Can only review a completed contract");
+        }
+        if (rating == null || rating < 1 || rating > 5) {
+            throw new RuntimeException("Rating must be between 1 and 5");
         }
         
         contract.setFreelancerRating(rating);
@@ -422,7 +403,7 @@ public ContractResponseDTO completeContract(Long contractId, Long clientId,
         // Verify user is part of the contract
         if (!contract.getClient().getId().equals(userId) && 
             !contract.getFreelancer().getId().equals(userId)) {
-            throw new RuntimeException("You cannot send messages in this contract");
+            throw new AccessDeniedException("You cannot send messages in this contract");
         }
         
         ContractMessage contractMessage = new ContractMessage();
@@ -430,7 +411,8 @@ public ContractResponseDTO completeContract(Long contractId, Long clientId,
         contractMessage.setSender(user);
         contractMessage.setMessage(message);
         
-        messageRepository.save(contractMessage);
+        ContractMessage saved = messageRepository.save(contractMessage);
+        messagingTemplate.convertAndSend("/topic/contracts/" + contractId + "/messages", saved);
     }
     
     // Get contract messages
@@ -441,10 +423,66 @@ public ContractResponseDTO completeContract(Long contractId, Long clientId,
         // Verify user is part of the contract
         if (!contract.getClient().getId().equals(userId) && 
             !contract.getFreelancer().getId().equals(userId)) {
-            throw new RuntimeException("You cannot view messages for this contract");
+            throw new AccessDeniedException("You cannot view messages for this contract");
         }
         
         return messageRepository.findByContractOrderBySendAtAsc(contract);
+    }
+
+    // Raise dispute (client or freelancer on ACTIVE contract)
+    public ContractResponseDTO raiseDispute(Long contractId, Long userId, String reason) {
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new RuntimeException("Contract not found"));
+        if (!contract.getClient().getId().equals(userId) &&
+            !contract.getFreelancer().getId().equals(userId)) {
+            throw new AccessDeniedException("Only contract participants can raise a dispute");
+        }
+        if (contract.getStatus() != ContractStatus.ACTIVE) {
+            throw new RuntimeException("Only active contracts can be disputed");
+        }
+        contract.setStatus(ContractStatus.DISPUTED);
+        contract.setCancellationReason(reason);
+        Contract saved = contractRepository.save(contract);
+        User sender = contract.getClient().getId().equals(userId) ? contract.getClient() : contract.getFreelancer();
+        createSystemMessage(saved, sender, "Dispute raised: " + (reason != null ? reason : "No reason provided"));
+        return convertToDTO(saved);
+    }
+
+    // Resolve dispute (ADMIN only)
+    public ContractResponseDTO resolveDispute(Long contractId, ContractStatus resolution, String notes) {
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new RuntimeException("Contract not found"));
+        if (contract.getStatus() != ContractStatus.DISPUTED) {
+            throw new RuntimeException("Contract is not in DISPUTED status");
+        }
+        if (resolution != ContractStatus.ACTIVE && resolution != ContractStatus.COMPLETED && resolution != ContractStatus.CANCELLED) {
+            throw new RuntimeException("Invalid dispute resolution status");
+        }
+        contract.setStatus(resolution);
+        if (resolution == ContractStatus.CANCELLED) {
+            contract.setCancelledAt(LocalDateTime.now());
+            contract.setCancellationReason(notes);
+            if (Boolean.TRUE.equals(contract.getEscrowFunded()) && contract.getAmountInEscrow() != null
+                    && contract.getAmountInEscrow().compareTo(BigDecimal.ZERO) > 0) {
+                String refundKey = "dispute-refund-" + contractId;
+                if (ledgerRepository.findByIdempotencyKey(refundKey).isEmpty()) {
+                    LedgerEntry refund = new LedgerEntry();
+                    refund.setContract(contract);
+                    refund.setUser(contract.getClient());
+                    refund.setEntryType(LedgerEntryType.REFUND);
+                    refund.setAmount(contract.getAmountInEscrow());
+                    refund.setIdempotencyKey(refundKey);
+                    refund.setStatus(LedgerStatus.COMPLETED);
+                    ledgerRepository.save(refund);
+                }
+                contract.setAmountInEscrow(BigDecimal.ZERO);
+            }
+        } else if (resolution == ContractStatus.COMPLETED) {
+            contract.setCompletedAt(LocalDateTime.now());
+        }
+        Contract saved = contractRepository.save(contract);
+        createSystemMessage(saved, saved.getClient(), "Dispute resolved by admin (" + resolution + "): " + (notes != null ? notes : ""));
+        return convertToDTO(saved);
     }
     
     // Helper methods
@@ -478,63 +516,21 @@ public ContractResponseDTO completeContract(Long contractId, Long clientId,
         milestone.setTitle("Complete Project");
         milestone.setDescription("Complete all project deliverables");
         milestone.setAmount(contract.getTotalAmount());
-        milestone.setDueDate(contract.getDueDate());
+        milestone.setDueDate(contract.getDeadline());
         milestone.setSequence(1);
         milestone.setStatus(MilestoneStatus.PENDING);
         
         milestoneRepository.save(milestone);
     }
     
-    private void createSystemMessage(Contract contract, String message) {
-        try {
-            ContractMessage systemMessage = new ContractMessage();
-            systemMessage.setContract(contract);
-            systemMessage.setMessage(message);
-            systemMessage.setType(MessageType.SYSTEM);
-            
-            // ALWAYS set a sender - use contract client
-            systemMessage.setSender(contract.getClient());
-            
-            messageRepository.save(systemMessage);
-        } catch (Exception e) {
-            // If system message fails, just log it but don't break the main flow
-            System.out.println("System message failed (non-critical): " + e.getMessage());
-        }
-    }
-    
- // Add to ContractService class
-    public List<MilestoneResponseDTO> getMilestones(Long contractId, Long userId) {
-        Contract contract = contractRepository.findById(contractId)
-                .orElseThrow(() -> new RuntimeException("Contract not found"));
+    private void createSystemMessage(Contract contract, User sender, String message) {
+        ContractMessage systemMessage = new ContractMessage();
+        systemMessage.setContract(contract);
+        systemMessage.setSender(sender);
+        systemMessage.setMessage(message);
+        systemMessage.setType(MessageType.SYSTEM);
         
-        // Verify user is part of the contract
-        if (!contract.getClient().getId().equals(userId) && 
-            !contract.getFreelancer().getId().equals(userId)) {
-            throw new RuntimeException("You don't have permission to view milestones");
-        }
-        
-        List<Milestone> milestones = milestoneRepository.findByContractOrderBySequenceAsc(contract);
-        
-        return milestones.stream()
-                .map(this::convertMilestoneToDTO)
-                .collect(Collectors.toList());
-    }
-
-    private MilestoneResponseDTO convertMilestoneToDTO(Milestone milestone) {
-        MilestoneResponseDTO dto = new MilestoneResponseDTO();
-        dto.setId(milestone.getId());
-        dto.setTitle(milestone.getTitle());
-        dto.setDescription(milestone.getDescription());
-        dto.setAmount(milestone.getAmount());
-        dto.setStatus(milestone.getStatus());
-        dto.setDueDate(milestone.getDueDate());
-        dto.setCompletedAt(milestone.getCompletedAt());
-        dto.setPaidAt(milestone.getPaidAt());
-        dto.setDeliverables(milestone.getDeliverables());
-        dto.setClientFeedback(milestone.getClientFeedback());
-        dto.setSequence(milestone.getSequence());
-        
-        return dto;
+        messageRepository.save(systemMessage);
     }
     
     private ContractResponseDTO convertToDTO(Contract contract) {
@@ -555,7 +551,7 @@ public ContractResponseDTO completeContract(Long contractId, Long clientId,
         dto.setFreelancerEarnings(contract.getFreelancerEarnings());
         dto.setStartDate(contract.getStartDate());
         dto.setEndDate(contract.getEndDate());
-        dto.setDeadline(contract.getDueDate());
+        dto.setDeadline(contract.getDeadline());
         dto.setCreatedAt(contract.getCreatedAt());
         dto.setEscrowFunded(contract.getEscrowFunded());
         dto.setAmountPaidToFreelancer(contract.getAmountPaidToFreelancer());

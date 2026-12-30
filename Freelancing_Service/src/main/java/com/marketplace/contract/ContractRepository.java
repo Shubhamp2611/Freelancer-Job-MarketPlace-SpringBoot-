@@ -5,14 +5,21 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.marketplace.user.User;
 
+import jakarta.persistence.LockModeType;
+
 @Repository
 public interface ContractRepository extends JpaRepository<Contract, Long> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Contract c WHERE c.id = :id")
+    Optional<Contract> findByIdForUpdate(@Param("id") Long id);
 
     // Find contracts by client
     List<Contract> findByClient(User client);

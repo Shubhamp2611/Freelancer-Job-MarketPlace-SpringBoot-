@@ -1,0 +1,121 @@
+# EXPLAINER — how Freelancer Job Marketplace works, file by file
+
+Goal: after reading this you can explain any file, any request lifecycle, and any design decision in an interview. Updated after every task in `spec/TASKS.md`.
+
+## 1. Big picture
+```
+Browser (React 18 + Vite)
+   |-- Axios (Bearer JWT, 401 refresh retry) --> Spring Boot SecurityFilterChain
+   |                                                |-- JwtFilter -> Controller -> Service -> JPA Repo -> PostgreSQL (Flyway)
+   |                                                +-- GlobalExceptionHandler (@RestControllerAdvice)
+   +-- STOMP / WebSocket (/ws) -----------------> WebSocketAuthChannelInterceptor -> /topic/contracts/{id}/messages
+```
+
+## 2. Request lifecycles (real files & functions)
+- **Register / Login / Refresh:**
+  `POST /api/auth/register` or `/login` -> `AuthController` -> `AuthService.register/login` (`PasswordEncoder` bcrypt check, blocks `Role.ADMIN` self-registration) -> `generateTokens(user)` (`JwtUtil.generateToken` + `RefreshTokenRepository.deleteByUser/save`) -> returns `AuthResponse`. On `401`, `freelancing-frontend/src/api/axiosConfig.js` calls `POST /api/auth/refresh-token` once with the raw refresh token string and retries the original request.
+- **Create & Search Jobs:**
+  `POST /api/jobs` -> `SecurityConfig` (`hasRole("CLIENT")`) -> `JobController.createJob` (`@Valid JobRequestDTO`, `SecurityUtil.getCurrentUserId()`) -> `JobService.createJob` -> `JobRepository.save`. Search: `GET /api/jobs/search` -> `JobController.searchJobs` -> `JobService.searchJobs` -> `JobRepository.searchJobsFiltered` (`Page<Job>`).
+- **Submit & Accept Proposal (concurrency-safe):**
+  `POST /api/proposals` -> `ProposalController.submitProposal` (`securityUtil.isFreelancer()`) -> `ProposalService.submitProposal` (verifies `OPEN` job, no duplicate, not own job). Accept: `PUT /api/proposals/{id}/accept` -> `ProposalService.acceptProposal` -> acquires pessimistic write lock via `JobRepository.findByIdForUpdate`, verifies ownership & `PENDING` status, marks proposal `ACCEPTED`, assigns freelancer, sets job `IN_PROGRESS`, and bulk-rejects all other `PENDING` proposals in the same `@Transactional` boundary.
+- **Contract, Escrow & Milestone Payout:**
+  `POST /api/contracts` -> `ContractService.createContract` (computes `platformFee = 10%` and `freelancerEarnings` with `BigDecimal`, creates custom or default milestone). Escrow: `POST /api/payments/escrow/{id}` -> `PaymentService.initiateEscrowPayment` (creates `PENDING` `ESCROW_HOLD` ledger entry + Razorpay order). Capture: `/verify` or `/webhook/razorpay` -> `PaymentService.verifyHmacSha256` -> `completeEscrowFunding` (writes `COMPLETED` `ESCROW_HOLD` entry idempotently) -> `ContractService.fundEscrow` (moves `PENDING` milestones to `IN_PROGRESS`). Release: `PUT /api/contracts/milestones/{id}/approve` -> `ContractService.approveMilestone` (marks `PAID`, updates `amountPaidToFreelancer`/`amountInEscrow`, writes `MILESTONE_RELEASE` ledger entry idempotently).
+- **Real-time Contract Chat:**
+  `POST /api/contracts/{id}/messages` -> `ContractService.sendMessage` (verifies client/freelancer membership, saves `ContractMessage`) -> `SimpMessagingTemplate.convertAndSend("/topic/contracts/{id}/messages", saved)`. Clients subscribe via `freelancing-frontend/src/api/stompClient.js` over `/ws` authenticated by `WebSocketAuthChannelInterceptor`.
+- **Dispute & Admin Resolution:**
+  `PUT /api/contracts/{id}/dispute` -> `ContractService.raiseDispute` (sets `DISPUTED`). Admin: `PUT /api/admin/contracts/{id}/resolve-dispute` -> `AdminController.resolveDispute` (`ROLE_ADMIN`) -> `ContractService.resolveDispute` (on `CANCELLED`, records idempotent `REFUND` ledger entry for remaining `amountInEscrow` and zeroes escrow).
+
+## 3. Per-file notes (add/update as tasks execute)
+
+```
+### path/to/file
+- Purpose: one sentence
+- Key parts: classes/methods/exports and what each does
+- Connects to: callers and callees
+- Why it is written this way: design decision / trade-off
+- Check yourself: 2 interview questions you should be able to answer
+```
+
+### Freelancing_Service/.env.example & Freelancing_Service/.gitignore
+- Purpose: Documents required backend environment variables using placeholders only and prevents local `.env` files and runtime `uploads/` from being committed.
+- Key parts: Placeholder `DATABASE_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `JWT_EXPIRATION_MS`, `CORS_ALLOWED_ORIGINS`; ignore rules `.env`, `.env.*`, `!.env.example`, `uploads/`.
+- Connects to: `application.properties`, `application-prod.properties`, `docker-compose.yml`, and root Git hygiene.
+- Why it is written this way: `Freelancing_Service/.env` was previously untracked without an ignore rule, and `.env.example` held literal Neon DB connection details. Keeping `!.env.example` lets developers copy the template safely without committing secrets.
+- Check yourself: Why must you still rotate a database password after replacing it in `.env.example`?
+
+### Freelancing_Service/src/main/java/com/marketplace/security/SecurityConfig.java
+- Purpose: Configures stateless Spring Security filter chain, JWT filter order, route authorization, and CORS.
+- Key parts: `securityFilterChain`, `authenticationManager`, `corsConfigurationSource`.
+- Connects to: `JwtFilter`, all REST controllers, `WebSocketConfig` (`/ws/**` permitted at HTTP layer; STOMP auth enforced in channel interceptor).
+- Why it is written this way: `STATELESS` session policy fits JWT APIs; ordering `/api/jobs/my-jobs` before `/api/jobs/*` prevents the wildcard GET matcher from exposing client-only routes.
+- Check yourself: Why is CSRF disabled here? What happens when a client calls `GET /api/proposals` with a `FREELANCER` JWT right now?
+
+### Freelancing_Service/src/main/java/com/marketplace/exception/GlobalExceptionHandler.java
+- Purpose: Central `@RestControllerAdvice` turning thrown exceptions into consistent JSON error payloads (`timestamp`, `status`, `error`, `message`).
+- Key parts: `handleAccessDenied` (`403`), `handleValidation` (`400`), `handleRuntimeException` (`400`), `handleException` (`500`), `buildError`.
+- Connects to: All Spring MVC controllers.
+- Why it is written this way: Prevents duplicating try/catch response formatting in every controller.
+- Check yourself: Why is returning `ex.getMessage()` inside the `500` handler risky in production?
+
+### Freelancing_Service/src/main/java/com/marketplace/job/JobService.java
+- Purpose: Handles job CRUD, filtered search, soft deletion, and explainable freelancer matching.
+- Key parts: `createJob`, `updateJob`, `deleteJob`, `searchJobs`, `recommendFreelancers`, `scoreFreelancer`, `convertToDTO`.
+- Connects to: `JobController`, `JobRepository`, `UserRepository`, `ContractRepository`.
+- Why it is written this way: Soft-cancelling (`CANCELLED`) preserves contract/proposal foreign keys; `scoreFreelancer` uses transparent additive weights (base, email verification, completed contracts, avg rating, keyword matches) capped at 100.
+- Check yourself: Why can't a job be updated or cancelled once it leaves `OPEN` status?
+
+### Freelancing_Service/src/main/java/com/marketplace/proposal/ProposalService.java
+- Purpose: Implements proposal submission, access-checked reads, withdrawal, rejection, and race-safe acceptance.
+- Key parts: `submitProposal`, `acceptProposal` (`findByIdForUpdate`), `rejectProposal`, `withdrawProposal`, `acceptProposalAndCreateContract`.
+- Connects to: `ProposalController`, `ProposalRepository`, `JobRepository`, `ContractService`.
+- Why it is written this way: Locking the parent `Job` row inside `@Transactional` prevents two concurrent `accept` requests from both succeeding for the same job.
+- Check yourself: What race condition would occur if `acceptProposal` used `jobRepository.findById` instead of `findByIdForUpdate`?
+
+### Freelancing_Service/src/main/java/com/marketplace/contract/ContractService.java
+- Purpose: Manages contracts, milestones, escrow state, reviews, messages, and dispute workflows.
+- Key parts: `createContract`, `fundEscrow`, `submitMilestone`, `approveMilestone`, `requestRevision`, `completeContract`, `submitReview`, `sendMessage`, `raiseDispute`, `resolveDispute`.
+- Connects to: `ContractController`, `AdminController`, `PaymentService`, `LedgerEntryRepository`, `SimpMessagingTemplate`.
+- Why it is written this way: Uses `BigDecimal` (`RoundingMode.HALF_UP`) to avoid floating-point rounding bugs on money and checks `ESCROW_HOLD` ledger existence as defense-in-depth before funding escrow.
+- Check yourself: Why should `approveMilestone` delegate ledger creation to `PaymentService` rather than constructing `LedgerEntry` directly?
+
+### Freelancing_Service/src/main/java/com/marketplace/payment/PaymentService.java
+- Purpose: Coordinates Razorpay escrow orders, HMAC-SHA256 verification/webhooks, ledger entries, and freelancer withdrawals.
+- Key parts: `initiateEscrowPayment`, `verifyEscrowPayment`, `handleRazorpayWebhook`, `completeEscrowFunding`, `recordMilestoneRelease`, `withdraw`, `verifyHmacSha256`, `toPaise`.
+- Connects to: `PaymentController`, `RazorpayGateway`, `LedgerEntryRepository`, `ContractRepository`, `ContractService`.
+- Why it is written this way: `MessageDigest.isEqual` prevents timing attacks on HMAC comparisons; unique `idempotency_key` + `findByIdForUpdate` makes concurrent `/verify` and webhook deliveries execute once.
+- Check yourself: What happens if Razorpay sends the exact same `payment.captured` webhook twice?
+
+### Freelancing_Service/src/main/java/com/marketplace/user/ProfileController.java
+- Purpose: Exposes authenticated profile retrieval/update, picture uploads, and client/freelancer directory endpoints.
+- Key parts: `getMe`, `updateProfile`, `uploadProfilePicture`, `getFreelancers`, `getClients`.
+- Connects to: `SecurityUtil`, `UserRepository`, `UserProfileDTO`.
+- Why it is written this way: Returns `UserProfileDTO` so password hashes are never serialized.
+- Check yourself: Why is checking only `file.getContentType()` insufficient for upload security?
+
+### freelancing-frontend/src/api/axiosConfig.js
+- Purpose: Shared Axios client with base URL, Bearer token injection, duplicate request cancellation, and single `401` refresh-token retry.
+- Key parts: request interceptor (`AbortController` map + `Authorization` header), response interceptor (refresh retry on `401`, logout redirect on failure).
+- Connects to: All `src/api/*API.js` modules, `AuthController` (`/api/auth/refresh-token`).
+- Why it is written this way: Centralizes auth headers and token refresh so individual pages don't duplicate retry/logout logic.
+- Check yourself: Why does the interceptor check `!originalRequest._retry && !originalRequest.url?.includes('/auth/')`?
+
+### freelancing-frontend/src/App.js
+- Purpose: Top-level provider composition (Redux, Theme, Notification, React Query) and React Router route definitions with role guards.
+- Key parts: `RootLayout`, `router` (`createBrowserRouter`), `ProtectedRoute` wrappers for `ADMIN`/`CLIENT`/`FREELANCER`.
+- Connects to: `src/pages/*`, `src/components/*`, `src/store/store.js`.
+- Why it is written this way: Groups layout shell via `<Outlet />` and enforces client-side role navigation alongside backend RBAC.
+- Check yourself: Why is `ProtectedRoute` a UX convenience and not a security boundary?
+
+## 4. Decisions log
+- **SDD baseline at repo root (`C:\Freelancer-Job-MarketPlace-SpringBoot-`):** Both `Freelancing_Service/` and `freelancing-frontend/` plus `.github/workflows/ci.yml` live here, so `AGENTS.md`, `spec/`, and `docs/` cover the whole monorepo from one place.
+- **`spec/SPEC.md` reflects actual code first:** Existing PostgreSQL/Flyway/WebSocket/Razorpay implementation is documented as-is; discovered security/config issues are queued in `spec/TASKS.md` rather than silently assumed fixed.
+- **`PLATFORM_FEE` added to `SPEC.md` ahead of `T-004`:** Documents the target ledger entry type for milestone fee deduction so implementation in Phase 0.5 matches the spec.
+- **Consolidated to one monorepo:** `Freelancer-Job-MarketPlace-SpringBoot-` tracks both `Freelancing_Service/` and `freelancing-frontend/` (106 regular files). The leftover nested `freelancing-frontend/.git/` folder (old `2026-02-17` snapshot, no missing files on `upgrade`) was moved outside the project as a backup so all PRs, Issues, and CI run in one repo.
+- *(Append new architectural decisions here after each task.)*
+
+## 5. Self-test interview questions
+1. How do you prevent double-booking a job when two clients/requests accept different proposals simultaneously?
+2. How does the payment escrow flow stay safe against spoofed webhooks or duplicate webhook delivery?
+3. Why is the ledger table append-only with `idempotency_key` instead of just storing a single mutable `balance` column?
+4. What is the difference between `localStorage` JWT storage and `HttpOnly` cookies, and what trade-off does this app make?
+5. How do Flyway migrations (`V1`–`V4`) interact with Hibernate `ddl-auto=validate` in production and Testcontainers tests?

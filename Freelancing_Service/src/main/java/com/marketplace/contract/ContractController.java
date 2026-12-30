@@ -3,8 +3,6 @@ package com.marketplace.contract;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -54,24 +52,19 @@ public class ContractController {
     
     // GET: Get my contracts
     @GetMapping("/my-contracts")
-    public ResponseEntity<List<ContractResponseDTO>> getMyContracts() {
+    public ResponseEntity<List<ContractResponseDTO>> getMyContract(){
+    	Long userId = securityUtil.getCurrentUserId();
+    	List<ContractResponseDTO> contracts = contractService.getActiveContracts(userId);
+    	return ResponseEntity.ok(contracts);
+    }
+    
+    // GET: Get milestones for contract
+    @GetMapping("/{contractId}/milestones")
+    public ResponseEntity<List<Milestone>> getMilestones(@PathVariable Long contractId) {
         Long userId = securityUtil.getCurrentUserId();
-        List<ContractResponseDTO> contracts = contractService.getMyContracts(userId);
-        return ResponseEntity.ok(contracts);
+        return ResponseEntity.ok(contractService.getMilestones(contractId, userId));
     }
-    
-    // PUT: Fund escrow (CLIENT only)
-    @PutMapping("/{contractId}/fund-escrow")
-    public ResponseEntity<ContractResponseDTO> fundEscrow(@PathVariable Long contractId) {
-        if (!securityUtil.isClient()) {
-            return ResponseEntity.status(403).build();
-        }
-        
-        Long clientId = securityUtil.getCurrentUserId();
-        ContractResponseDTO contract = contractService.fundEscrow(contractId, clientId);
-        return ResponseEntity.ok(contract);
-    }
-    
+
     // PUT: Submit milestone (FREELANCER only)
     @PutMapping("/milestones/{milestoneId}/submit")
     public ResponseEntity<ContractResponseDTO> submitMilestone(
@@ -167,14 +160,13 @@ public class ContractController {
         List<ContractMessage> messages = contractService.getMessages(contractId, userId);
         return ResponseEntity.ok(messages);
     }
-    
- // GET: Get milestones for a contract
-    @GetMapping("/{contractId}/milestones")
-    public ResponseEntity<List<MilestoneResponseDTO>> getMilestones(@PathVariable Long contractId) {
+
+    // PUT: Raise dispute
+    @PutMapping("/{contractId}/dispute")
+    public ResponseEntity<ContractResponseDTO> raiseDispute(
+            @PathVariable Long contractId,
+            @RequestParam(required = false) String reason) {
         Long userId = securityUtil.getCurrentUserId();
-        
-        // You need to add this method to ContractService
-        List<MilestoneResponseDTO> milestones = contractService.getMilestones(contractId, userId);
-        return ResponseEntity.ok(milestones);
+        return ResponseEntity.ok(contractService.raiseDispute(contractId, userId, reason));
     }
 }

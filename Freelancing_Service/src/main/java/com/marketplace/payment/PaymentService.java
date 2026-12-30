@@ -1,232 +1,278 @@
 package com.marketplace.payment;
 
-import com.marketplace.contract.Contract;
-import com.marketplace.contract.ContractRepository;
-import com.marketplace.user.User;
-import com.marketplace.user.UserRepository;
-import jakarta.transaction.Transactional;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.marketplace.contract.Contract;
+import com.marketplace.contract.ContractRepository;
+import com.marketplace.contract.ContractService;
+import com.marketplace.contract.ContractStatus;
+import com.marketplace.contract.Milestone;
+import com.marketplace.user.User;
+
+import jakarta.transaction.Transactional;
 
 @Service
 @Transactional
 public class PaymentService {
-    
-    private final PaymentRepository paymentRepository;
+
+    private final LedgerEntryRepository ledgerRepository;
     private final ContractRepository contractRepository;
-    private final UserRepository userRepository;
-    
-    @Value("${stripe.secret-key:sk_test_dummy}")
-    private String stripeSecretKey;
+    private final ContractService contractService;
+    private final RazorpayGateway razorpayGateway;
+    private final ObjectMapper objectMapper;
+    private final Environment environment;
+    private final String keyId;
+    private final String keySecret;
+    private final String webhookSecret;
+    private final String currency;
 
-    @Value("${stripe.public-key:pk_test_dummy}")
-    private String stripePublicKey;
-
-    @Value("${platform.fee.percentage:10}")
-    private int platformFeePercentage;
-
-    @Value("${platform.currency:INR}")
-    private String platformCurrency;
-    
-    public PaymentService(PaymentRepository paymentRepository,
-                         ContractRepository contractRepository,
-                         UserRepository userRepository) {
-        this.paymentRepository = paymentRepository;
+    public PaymentService(LedgerEntryRepository ledgerRepository,
+                          ContractRepository contractRepository,
+                          ContractService contractService,
+                          RazorpayGateway razorpayGateway,
+                          ObjectMapper objectMapper,
+                          Environment environment,
+                          @Value("${razorpay.key-id:}") String keyId,
+                          @Value("${razorpay.key-secret:}") String keySecret,
+                          @Value("${razorpay.webhook-secret:}") String webhookSecret,
+                          @Value("${razorpay.currency:INR}") String currency) {
+        this.ledgerRepository = ledgerRepository;
         this.contractRepository = contractRepository;
-        this.userRepository = userRepository;
+        this.contractService = contractService;
+        this.razorpayGateway = razorpayGateway;
+        this.objectMapper = objectMapper;
+        this.environment = environment;
+        this.keyId = keyId;
+        this.keySecret = keySecret;
+        this.webhookSecret = webhookSecret;
+        this.currency = currency;
     }
-    
-    // Create payment intent for escrow deposit
-    public Map<String, Object> createEscrowPaymentIntent(Long contractId, Long clientId) {
+
+    public Map<String, Object> initiateEscrowPayment(Long contractId, Long clientId) {
+        boolean isDev = isDevProfile();
+        boolean hasKeys = keyId != null && !keyId.isBlank() && keySecret != null && !keySecret.isBlank();
+        if (!hasKeys && !isDev) {
+            throw new IllegalStateException("Razorpay keys are not configured");
+        }
+
         Contract contract = contractRepository.findById(contractId)
                 .orElseThrow(() -> new RuntimeException("Contract not found"));
-        
-        User client = userRepository.findById(clientId)
-                .orElseThrow(() -> new RuntimeException("Client not found"));
-        
-        // Verify client owns the contract
         if (!contract.getClient().getId().equals(clientId)) {
-            throw new RuntimeException("You can only pay for your own contracts");
+            throw new AccessDeniedException("Only the contract client can initiate escrow payment");
         }
-        
-        // Check if already paid
-        if (contract.getEscrowFunded()) {
+        if (contract.getStatus() != ContractStatus.ACTIVE) {
+            throw new RuntimeException("Cannot initiate escrow for a non-active contract");
+        }
+        if (Boolean.TRUE.equals(contract.getEscrowFunded())) {
             throw new RuntimeException("Escrow is already funded");
         }
-        
-        // Calculate platform fee
-        BigDecimal platformFee = contract.getTotalAmount()
-                .multiply(BigDecimal.valueOf(platformFeePercentage))
-                .divide(BigDecimal.valueOf(100));
-        
-        // Create payment record
-        Payment payment = new Payment();
-        payment.setContract(contract);
-        payment.setPayer(client);
-        payment.setReceiver(contract.getFreelancer());
-        payment.setAmount(contract.getTotalAmount());
-        payment.setType(PaymentType.ESCROW_DEPOSIT);
-        payment.setCurrency(platformCurrency);
-        payment.setBillingName(client.getName());
-        payment.setBillingEmail(client.getEmail());
-        
-        // Log Stripe keys (for debugging)
-        System.out.println("Stripe configuration loaded successfully");
-        
-        // In production, integrate with Stripe API
-        // For now, simulate payment
-        payment.setStatus(PaymentStatus.COMPLETED);
-        payment.setProcessedAt(LocalDateTime.now());
-        payment.setCompletedAt(LocalDateTime.now());
-        payment.setTransactionId("TXN_" + System.currentTimeMillis());
-        payment.setGatewayName("Stripe");
-        payment.setGatewayTransactionId("STRIPE_TXN_" + System.currentTimeMillis());
-        
-        Payment savedPayment = paymentRepository.save(payment);
-        
-        // Update contract
-        contract.setEscrowFunded(true);
-        contractRepository.save(contract);
-        
+
+        String initKey = "escrow-init-" + contractId;
+        LedgerEntry entry = ledgerRepository.findByIdempotencyKey(initKey).orElseGet(() -> {
+            long amountPaise = toPaise(contract.getTotalAmount());
+            String orderId = hasKeys
+                    ? razorpayGateway.createOrder(amountPaise, currency, "contract_" + contractId)
+                    : "order_test_" + contractId;
+            LedgerEntry e = new LedgerEntry();
+            e.setContract(contract);
+            e.setUser(contract.getClient());
+            e.setEntryType(LedgerEntryType.ESCROW_HOLD);
+            e.setAmount(contract.getTotalAmount());
+            e.setIdempotencyKey(initKey);
+            e.setProviderReference(orderId);
+            e.setStatus(LedgerStatus.PENDING);
+            return ledgerRepository.save(e);
+        });
         return Map.of(
-            "paymentId", savedPayment.getId(),
-            "amount", savedPayment.getAmount(),
-            "status", savedPayment.getStatus(),
-            "transactionId", savedPayment.getTransactionId(),
-            "platformFee", platformFee,
-            "platformCurrency", platformCurrency,
-            "message", "Payment successful"
+                "contractId", contractId,
+                "orderId", entry.getProviderReference(),
+                "amount", entry.getAmount(),
+                "currency", currency,
+                "status", entry.getStatus().name()
         );
     }
-    
-    // Release milestone payment to freelancer
-    public Map<String, Object> releaseMilestonePayment(Long contractId, Long milestoneId, Long clientId) {
-        Contract contract = contractRepository.findById(contractId)
+
+    public Map<String, Object> verifyEscrowPayment(Long contractId, Long clientId,
+                                                    String orderId, String paymentId, String signature) {
+        if (keyId == null || keyId.isBlank() || keySecret == null || keySecret.isBlank()) {
+            throw new IllegalStateException("Razorpay keys are not configured");
+        }
+        Contract contract = contractRepository.findByIdForUpdate(contractId)
                 .orElseThrow(() -> new RuntimeException("Contract not found"));
-        
-        // Verify client owns the contract
         if (!contract.getClient().getId().equals(clientId)) {
-            throw new RuntimeException("Only the client can release payments");
+            throw new AccessDeniedException("Only the contract client can verify escrow payment");
         }
-        
-        // Check if escrow is funded
-        if (!contract.getEscrowFunded()) {
-            throw new RuntimeException("Escrow is not funded");
+
+        LedgerEntry pendingOrder = ledgerRepository.findByProviderReference(orderId)
+                .orElseThrow(() -> new AccessDeniedException("Unknown Razorpay order"));
+        if (!pendingOrder.getContract().getId().equals(contractId)) {
+            throw new AccessDeniedException("Order does not belong to this contract");
         }
-        
-        // In real implementation, check milestone status
-        // For now, release 50% of escrow
-        BigDecimal releaseAmount = contract.getTotalAmount().multiply(new BigDecimal("0.5"));
-        
-        // Create payment to freelancer
-        Payment payment = new Payment();
-        payment.setContract(contract);
-        payment.setPayer(contract.getClient());
-        payment.setReceiver(contract.getFreelancer());
-        payment.setAmount(releaseAmount);
-        payment.setType(PaymentType.MILESTONE_PAYMENT);
-        payment.setStatus(PaymentStatus.COMPLETED);
-        payment.setTransactionId("MLS_TXN_" + System.currentTimeMillis());
-        
-        paymentRepository.save(payment);
-        
-        // Update contract payment tracking
-        BigDecimal newPaidAmount = contract.getAmountPaidToFreelancer().add(releaseAmount);
-        contract.setAmountPaidToFreelancer(newPaidAmount);
-        contractRepository.save(contract);
-        
-        return Map.of(
-            "releasedAmount", releaseAmount,
-            "totalPaid", newPaidAmount,
-            "remainingEscrow", contract.getAmountInEscrow(),
-            "transactionId", payment.getTransactionId()
-        );
-    }
-    
-    // Get payment history for user
-    public Map<String, Object> getPaymentHistory(Long userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-        
-        List<Payment> sentPayments = paymentRepository.findByPayer(user);
-        List<Payment> receivedPayments = paymentRepository.findByReceiver(user);
-        
-        BigDecimal totalEarnings = paymentRepository.getTotalEarnings(user);
-        BigDecimal totalSpent = paymentRepository.getTotalSpent(user);
-        
-        return Map.of(
-            "sentPayments", sentPayments,
-            "receivedPayments", receivedPayments,
-            "totalEarnings", totalEarnings != null ? totalEarnings : BigDecimal.ZERO,
-            "totalSpent", totalSpent != null ? totalSpent : BigDecimal.ZERO,
-            "balance", (totalEarnings != null ? totalEarnings : BigDecimal.ZERO)
-                      .subtract(totalSpent != null ? totalSpent : BigDecimal.ZERO)
-        );
-    }
-    
-    // Withdraw earnings (for freelancers)
-    public Map<String, Object> withdrawEarnings(Long freelancerId, BigDecimal amount) {
-        User freelancer = userRepository.findById(freelancerId)
-                .orElseThrow(() -> new RuntimeException("Freelancer not found"));
-        
-        BigDecimal totalEarnings = paymentRepository.getTotalEarnings(freelancer);
-        
-        // Get all withdrawals for this freelancer
-        List<Payment> withdrawals = paymentRepository.findByReceiverAndType(freelancer, PaymentType.WITHDRAWAL);
-        
-        BigDecimal totalWithdrawn = withdrawals.stream()
-                .filter(p -> p.getStatus() == PaymentStatus.COMPLETED)
-                .map(Payment::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        
-        BigDecimal availableBalance = totalEarnings != null ? totalEarnings : BigDecimal.ZERO;
-        availableBalance = availableBalance.subtract(totalWithdrawn);
-        
-        if (amount.compareTo(availableBalance) > 0) {
-            throw new RuntimeException("Insufficient balance. Available: " + availableBalance);
+
+        if (signature == null || !verifyHmacSha256(orderId + "|" + paymentId, signature, keySecret)) {
+            throw new AccessDeniedException("Invalid Razorpay payment signature");
         }
-        
-        // Create withdrawal payment
-        Payment withdrawal = new Payment();
-        withdrawal.setPayer(freelancer); // Platform pays freelancer
-        withdrawal.setReceiver(freelancer);
-        withdrawal.setAmount(amount);
-        withdrawal.setType(PaymentType.WITHDRAWAL);
-        withdrawal.setStatus(PaymentStatus.PROCESSING);
-        withdrawal.setTransactionId("WDL_TXN_" + System.currentTimeMillis());
-        
-        paymentRepository.save(withdrawal);
-        
-        return Map.of(
-            "withdrawalId", withdrawal.getId(),
-            "amount", amount,
-            "availableBalance", availableBalance.subtract(amount),
-            "platformCurrency", platformCurrency,
-            "status", "Processing - Usually takes 3-5 business days"
-        );
+
+        RazorpayGateway.RazorpayPayment payment = razorpayGateway.fetchPayment(paymentId);
+        if (!"captured".equalsIgnoreCase(payment.status())) {
+            throw new RuntimeException("Payment is not captured");
+        }
+        if (!orderId.equals(payment.orderId())
+                || toPaise(contract.getTotalAmount()) != payment.amountPaise()
+                || !currency.equalsIgnoreCase(payment.currency())) {
+            throw new IllegalArgumentException("Razorpay payment details do not match contract order");
+        }
+
+        completeEscrowFunding(contract, paymentId);
+        return Map.of("contractId", contractId, "escrowFunded", true, "paymentId", paymentId);
     }
-    
-    // Add platform fee payment
-    public Payment createPlatformFeePayment(Contract contract) {
-        BigDecimal platformFeeAmount = contract.getTotalAmount()
-                .multiply(BigDecimal.valueOf(platformFeePercentage))
-                .divide(BigDecimal.valueOf(100));
-        
-        Payment platformFee = new Payment();
-        platformFee.setContract(contract);
-        platformFee.setPayer(contract.getClient());
-        platformFee.setReceiver(null); // Platform receives this
-        platformFee.setAmount(platformFeeAmount);
-        platformFee.setType(PaymentType.PLATFORM_FEE);
-        platformFee.setStatus(PaymentStatus.COMPLETED);
-        platformFee.setTransactionId("FEE_" + System.currentTimeMillis());
-        platformFee.setCurrency(platformCurrency);
-        
-        return paymentRepository.save(platformFee);
+
+    public void handleRazorpayWebhook(String rawPayload, String signature) {
+        if (webhookSecret == null || webhookSecret.isBlank()) {
+            throw new IllegalStateException("razorpay.webhook-secret is not configured");
+        }
+        if (signature == null || !verifyHmacSha256(rawPayload, signature, webhookSecret)) {
+            throw new AccessDeniedException("Invalid Razorpay webhook signature");
+        }
+
+        JsonNode root;
+        try {
+            root = objectMapper.readTree(rawPayload);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Invalid webhook JSON");
+        }
+
+        String event = root.path("event").asText("");
+        JsonNode paymentEntity = root.path("payload").path("payment").path("entity");
+        String status = paymentEntity.path("status").asText("");
+        if (!"payment.captured".equals(event) || !"captured".equalsIgnoreCase(status)) {
+            return; // Ignore non-captured events (e.g. failed, authorized)
+        }
+
+        String orderId = paymentEntity.path("order_id").asText("");
+        String paymentId = paymentEntity.path("id").asText("");
+        long amountPaise = paymentEntity.path("amount").asLong(-1);
+        String eventCurrency = paymentEntity.path("currency").asText("");
+
+        LedgerEntry pendingOrder = ledgerRepository.findByProviderReference(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown Razorpay order: " + orderId));
+
+        Contract contract = contractRepository.findByIdForUpdate(pendingOrder.getContract().getId())
+                .orElseThrow(() -> new RuntimeException("Contract not found"));
+
+        if (toPaise(contract.getTotalAmount()) != amountPaise || !currency.equalsIgnoreCase(eventCurrency)) {
+            throw new IllegalArgumentException("Webhook amount or currency does not match contract order");
+        }
+
+        completeEscrowFunding(contract, paymentId);
+    }
+
+    private void completeEscrowFunding(Contract contract, String paymentId) {
+        String holdKey = "escrow-hold-" + contract.getId();
+        if (ledgerRepository.findByIdempotencyKey(holdKey).isPresent()
+                || Boolean.TRUE.equals(contract.getEscrowFunded())) {
+            return; // Idempotent: concurrent /verify + webhook or duplicate webhook succeeds once
+        }
+        recordEntry(contract, null, contract.getClient(), LedgerEntryType.ESCROW_HOLD,
+                contract.getTotalAmount(), holdKey, paymentId, LedgerStatus.COMPLETED);
+        contractService.fundEscrow(contract.getId(), contract.getClient().getId());
+    }
+
+    public void recordMilestoneRelease(Contract contract, Milestone milestone) {
+        String releaseKey = "milestone-release-" + milestone.getId();
+        if (ledgerRepository.findByIdempotencyKey(releaseKey).isPresent()) {
+            return;
+        }
+        recordEntry(contract, milestone, contract.getFreelancer(), LedgerEntryType.MILESTONE_RELEASE,
+                milestone.getAmount(), releaseKey, null, LedgerStatus.COMPLETED);
+    }
+
+    public List<LedgerEntry> getHistory(Long userId) {
+        return ledgerRepository.findByUserIdOrderByCreatedAtDesc(userId);
+    }
+
+    public LedgerEntry withdraw(Long freelancerId, User freelancer, BigDecimal amount, String idempotencyKey) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new RuntimeException("Withdrawal amount must be positive");
+        }
+        String key = (idempotencyKey != null && !idempotencyKey.isBlank())
+                ? idempotencyKey
+                : "withdraw-" + freelancerId + "-" + System.currentTimeMillis();
+        return ledgerRepository.findByIdempotencyKey(key).orElseGet(() -> {
+            List<LedgerEntry> entries = ledgerRepository.findByUserIdOrderByCreatedAtDesc(freelancerId);
+            BigDecimal released = entries.stream()
+                    .filter(e -> e.getEntryType() == LedgerEntryType.MILESTONE_RELEASE && e.getStatus() == LedgerStatus.COMPLETED)
+                    .map(LedgerEntry::getAmount)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal withdrawn = entries.stream()
+                    .filter(e -> e.getEntryType() == LedgerEntryType.WITHDRAWAL && e.getStatus() == LedgerStatus.COMPLETED)
+                    .map(LedgerEntry::getAmount)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal available = released.subtract(withdrawn);
+            if (amount.compareTo(available) > 0) {
+                throw new RuntimeException("Insufficient available balance for withdrawal");
+            }
+            LedgerEntry w = new LedgerEntry();
+            w.setContract(entries.stream().findFirst().map(LedgerEntry::getContract)
+                    .orElseThrow(() -> new RuntimeException("No contract earnings found")));
+            w.setUser(freelancer);
+            w.setEntryType(LedgerEntryType.WITHDRAWAL);
+            w.setAmount(amount);
+            w.setIdempotencyKey(key);
+            w.setStatus(LedgerStatus.COMPLETED);
+            return ledgerRepository.save(w);
+        });
+    }
+
+    private boolean isDevProfile() {
+        return Arrays.asList(environment.getActiveProfiles()).contains("dev");
+    }
+
+    static long toPaise(BigDecimal amount) {
+        return amount.multiply(new BigDecimal("100")).longValueExact();
+    }
+
+    private void recordEntry(Contract contract, Milestone milestone, User user, LedgerEntryType type,
+                             BigDecimal amount, String key, String providerRef, LedgerStatus status) {
+        LedgerEntry entry = new LedgerEntry();
+        entry.setContract(contract);
+        entry.setMilestone(milestone);
+        entry.setUser(user);
+        entry.setEntryType(type);
+        entry.setAmount(amount);
+        entry.setIdempotencyKey(key);
+        entry.setProviderReference(providerRef);
+        entry.setStatus(status);
+        ledgerRepository.save(entry);
+    }
+
+    static boolean verifyHmacSha256(String payload, String expectedHex, String secret) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            byte[] digest = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
+            String actualHex = HexFormat.of().formatHex(digest);
+            return MessageDigest.isEqual(
+                    actualHex.getBytes(StandardCharsets.UTF_8),
+                    expectedHex.toLowerCase().getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            return false;
+        }
     }
 }

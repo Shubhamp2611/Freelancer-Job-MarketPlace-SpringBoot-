@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/" }
+  ],
+
+  "build": {
+    "env": {
+      "REACT_APP_API_URL": "https://freelancer-job-marketplace-springboot.onrender.com/api",
+      "GENERATE_SOURCEMAP": "false"
+    }
+  }
+}
