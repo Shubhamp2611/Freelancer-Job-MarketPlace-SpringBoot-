@@ -36,6 +36,7 @@ import {
 import { contractAPI } from '../../api/contractAPI';
 import { payEscrowWithRazorpay } from '../../utils/razorpayCheckout';
 import MilestoneTracker from './MilestoneTracker';
+import ContractChat from './ContractChat';
 
 const ContractDetails = () => {
   const { id } = useParams();
@@ -49,6 +50,9 @@ const ContractDetails = () => {
   const [rating, setRating] = useState(5);
   const [review, setReview] = useState('');
   const [completionDialogOpen, setCompletionDialogOpen] = useState(false);
+  const [disputeDialogOpen, setDisputeDialogOpen] = useState(false);
+  const [disputeReason, setDisputeReason] = useState('');
+  const [disputing, setDisputing] = useState(false);
   
   let user = {};
   try {
@@ -104,6 +108,26 @@ const ContractDetails = () => {
       setError(err.response?.data?.message || err.message || 'Failed to complete contract');
     } finally {
       setCompleting(false);
+    }
+  };
+
+  const handleRaiseDispute = async () => {
+    if (!disputeReason.trim()) {
+      setError('Please enter a reason for the dispute.');
+      return;
+    }
+    try {
+      setDisputing(true);
+      setError('');
+      await contractAPI.raiseDispute(id, disputeReason.trim());
+      setSuccess('Dispute raised. An admin will review this contract.');
+      setDisputeDialogOpen(false);
+      setDisputeReason('');
+      await fetchContractDetails();
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Failed to raise dispute');
+    } finally {
+      setDisputing(false);
     }
   };
 
@@ -268,6 +292,9 @@ const ContractDetails = () => {
           onUpdated={fetchContractDetails}
         />
 
+        {/* Real-time STOMP Contract Chat */}
+        <ContractChat contractId={id} currentUserId={user.id} />
+
         {/* Actions based on role and status */}
         <Box sx={{ mt: 4, p: 3, bgcolor: 'grey.50', borderRadius: 2 }}>
           <Typography variant="h6" gutterBottom>
@@ -351,8 +378,49 @@ const ContractDetails = () => {
           >
             View Job
           </Button>
+          {contract.status === 'ACTIVE' && (isClient || isFreelancer) && (
+            <Button
+              variant="outlined"
+              color="error"
+              onClick={() => setDisputeDialogOpen(true)}
+            >
+              Raise Dispute
+            </Button>
+          )}
         </Box>
       </Paper>
+
+      {/* Dispute Dialog */}
+      <Dialog open={disputeDialogOpen} onClose={() => setDisputeDialogOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>Raise Dispute</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" paragraph>
+            Raising a dispute pauses milestone approvals until an admin resolves the contract.
+          </Typography>
+          <TextField
+            fullWidth
+            multiline
+            rows={3}
+            label="Reason"
+            value={disputeReason}
+            onChange={(e) => setDisputeReason(e.target.value)}
+            placeholder="Describe the issue clearly..."
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDisputeDialogOpen(false)} disabled={disputing}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={handleRaiseDispute}
+            disabled={disputing || !disputeReason.trim()}
+          >
+            {disputing ? <CircularProgress size={20} /> : 'Submit Dispute'}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {/* Completion Dialog */}
       <Dialog open={completionDialogOpen} onClose={() => setCompletionDialogOpen(false)} maxWidth="sm" fullWidth>

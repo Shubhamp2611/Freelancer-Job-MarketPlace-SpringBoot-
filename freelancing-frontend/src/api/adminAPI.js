@@ -9,4 +9,9 @@ export const adminAPI = {
   
   getUsers: () => 
     axiosInstance.get('/admin/users'),
+
+  resolveDispute: (contractId, resolution, notes) =>
+    axiosInstance.put(`/admin/contracts/${contractId}/resolve-dispute`, null, {
+      params: { resolution, notes }
+    }),
 };
