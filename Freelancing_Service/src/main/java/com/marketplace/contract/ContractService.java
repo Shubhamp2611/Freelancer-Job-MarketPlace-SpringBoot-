@@ -465,7 +465,7 @@ public class ContractService {
 
     // Raise dispute (client or freelancer on ACTIVE contract)
     public ContractResponseDTO raiseDispute(Long contractId, Long userId, String reason) {
-        Contract contract = contractRepository.findById(contractId)
+        Contract contract = contractRepository.findByIdForUpdate(contractId)
                 .orElseThrow(() -> new RuntimeException("Contract not found"));
         if (!contract.getClient().getId().equals(userId) &&
             !contract.getFreelancer().getId().equals(userId)) {
@@ -484,7 +484,7 @@ public class ContractService {
 
     // Resolve dispute (ADMIN only)
     public ContractResponseDTO resolveDispute(Long contractId, ContractStatus resolution, String notes) {
-        Contract contract = contractRepository.findById(contractId)
+        Contract contract = contractRepository.findByIdForUpdate(contractId)
                 .orElseThrow(() -> new RuntimeException("Contract not found"));
         if (contract.getStatus() != ContractStatus.DISPUTED) {
             throw new RuntimeException("Contract is not in DISPUTED status");
@@ -498,13 +498,16 @@ public class ContractService {
             contract.setCancellationReason(notes);
             if (Boolean.TRUE.equals(contract.getEscrowFunded()) && contract.getAmountInEscrow() != null
                     && contract.getAmountInEscrow().compareTo(BigDecimal.ZERO) > 0) {
+                BigDecimal ledgerRefundable = computeLedgerRefundable(contractId);
+                BigDecimal refundAmount = contract.getAmountInEscrow().min(ledgerRefundable).max(BigDecimal.ZERO);
                 String refundKey = "dispute-refund-" + contractId;
-                if (ledgerRepository.findByIdempotencyKey(refundKey).isEmpty()) {
+                if (refundAmount.compareTo(BigDecimal.ZERO) > 0
+                        && ledgerRepository.findByIdempotencyKey(refundKey).isEmpty()) {
                     LedgerEntry refund = new LedgerEntry();
                     refund.setContract(contract);
                     refund.setUser(contract.getClient());
                     refund.setEntryType(LedgerEntryType.REFUND);
-                    refund.setAmount(contract.getAmountInEscrow());
+                    refund.setAmount(refundAmount);
                     refund.setIdempotencyKey(refundKey);
                     refund.setStatus(LedgerStatus.COMPLETED);
                     ledgerRepository.save(refund);
@@ -517,6 +520,24 @@ public class ContractService {
         Contract saved = contractRepository.save(contract);
         createSystemMessage(saved, saved.getClient(), "Dispute resolved by admin (" + resolution + "): " + (notes != null ? notes : ""));
         return convertToDTO(saved);
+    }
+
+    private BigDecimal computeLedgerRefundable(Long contractId) {
+        List<LedgerEntry> completed = ledgerRepository.findByContractIdOrderByCreatedAtAsc(contractId).stream()
+                .filter(e -> e.getStatus() == LedgerStatus.COMPLETED)
+                .toList();
+        BigDecimal held = sumLedgerType(completed, LedgerEntryType.ESCROW_HOLD);
+        BigDecimal released = sumLedgerType(completed, LedgerEntryType.MILESTONE_RELEASE);
+        BigDecimal fees = sumLedgerType(completed, LedgerEntryType.PLATFORM_FEE);
+        BigDecimal refunded = sumLedgerType(completed, LedgerEntryType.REFUND);
+        return held.subtract(released).subtract(fees).subtract(refunded).max(BigDecimal.ZERO);
+    }
+
+    private BigDecimal sumLedgerType(List<LedgerEntry> entries, LedgerEntryType type) {
+        return entries.stream()
+                .filter(e -> e.getEntryType() == type)
+                .map(LedgerEntry::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
     
     // Helper methods
