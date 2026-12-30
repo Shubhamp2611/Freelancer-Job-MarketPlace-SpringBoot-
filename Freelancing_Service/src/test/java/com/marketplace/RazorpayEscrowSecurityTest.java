@@ -44,6 +44,7 @@ import com.marketplace.payment.LedgerEntryType;
 import com.marketplace.payment.LedgerStatus;
 import com.marketplace.payment.PaymentService;
 import com.marketplace.payment.RazorpayGateway;
+import com.marketplace.user.UserRepository;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:rzpsec;DB_CLOSE_DELAY=-1",
@@ -77,6 +78,9 @@ class RazorpayEscrowSecurityTest {
 
     @Autowired
     private ContractService contractService;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @MockitoBean
     private RazorpayGateway razorpayGateway;
@@ -265,7 +269,7 @@ class RazorpayEscrowSecurityTest {
     @Test
     void missingRazorpayKeysFailClosedOutsideDev() {
         PaymentService nonDevService = new PaymentService(
-                ledgerRepository, contractRepository, contractService, razorpayGateway,
+                ledgerRepository, contractRepository, contractService, userRepository, razorpayGateway,
                 objectMapper, new MockEnvironment(), "", "", "", "INR");
         assertThrows(IllegalStateException.class, () -> nonDevService.initiateEscrowPayment(1L, 1L));
         assertThrows(IllegalStateException.class, () -> nonDevService.verifyEscrowPayment(1L, 1L, "o", "p", "s"));
