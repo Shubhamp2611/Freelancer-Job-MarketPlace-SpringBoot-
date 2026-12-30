@@ -93,7 +93,7 @@ public class ContractService {
         contract.setPlatformFee(platformFee);
         contract.setFreelancerEarnings(freelancerEarnings);
         contract.setStartDate(request.getStartDate());
-        contract.setDeadline(request.getDeadline());
+        contract.setDeadline(request.getDeadline() != null ? request.getDeadline() : request.getDueDate());
         contract.setStatus(ContractStatus.ACTIVE);
         
         Contract savedContract = contractRepository.save(contract);
@@ -299,12 +299,23 @@ public class ContractService {
         milestoneRepository.save(milestone);
         Contract savedContract = contractRepository.save(contract);
 
+        recordMilestoneRelease(savedContract, milestone, netAmount, feeAmount);
+
+        // Create system message
+        createSystemMessage(savedContract, savedContract.getClient(), "Milestone approved: " + milestone.getTitle() +
+                              " ($" + netAmount + " released to freelancer, $" + feeAmount + " platform fee)");
+        
+        return convertToDTO(savedContract);
+    }
+
+    // Single source of truth for milestone release + platform fee ledger entries
+    public void recordMilestoneRelease(Contract contract, Milestone milestone, BigDecimal netAmount, BigDecimal feeAmount) {
         String releaseKey = "milestone-release-" + milestone.getId();
         if (ledgerRepository.findByIdempotencyKey(releaseKey).isEmpty()) {
             LedgerEntry entry = new LedgerEntry();
-            entry.setContract(savedContract);
+            entry.setContract(contract);
             entry.setMilestone(milestone);
-            entry.setUser(savedContract.getFreelancer());
+            entry.setUser(contract.getFreelancer());
             entry.setEntryType(LedgerEntryType.MILESTONE_RELEASE);
             entry.setAmount(netAmount);
             entry.setIdempotencyKey(releaseKey);
@@ -313,9 +324,10 @@ public class ContractService {
         }
 
         String feeKey = "platform-fee-" + milestone.getId();
-        if (feeAmount.compareTo(BigDecimal.ZERO) > 0 && ledgerRepository.findByIdempotencyKey(feeKey).isEmpty()) {
+        if (feeAmount != null && feeAmount.compareTo(BigDecimal.ZERO) > 0
+                && ledgerRepository.findByIdempotencyKey(feeKey).isEmpty()) {
             LedgerEntry feeEntry = new LedgerEntry();
-            feeEntry.setContract(savedContract);
+            feeEntry.setContract(contract);
             feeEntry.setMilestone(milestone);
             feeEntry.setUser(null);
             feeEntry.setEntryType(LedgerEntryType.PLATFORM_FEE);
@@ -324,12 +336,6 @@ public class ContractService {
             feeEntry.setStatus(LedgerStatus.COMPLETED);
             ledgerRepository.save(feeEntry);
         }
-
-        // Create system message
-        createSystemMessage(savedContract, savedContract.getClient(), "Milestone approved: " + milestone.getTitle() +
-                              " ($" + netAmount + " released to freelancer, $" + feeAmount + " platform fee)");
-        
-        return convertToDTO(savedContract);
     }
     
     // Request revision (client action)

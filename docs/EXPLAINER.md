@@ -52,7 +52,7 @@ Browser (React 18 + Vite)
 
 ### Freelancing_Service/src/main/java/com/marketplace/security/SecurityConfig.java
 - Purpose: Configures stateless Spring Security filter chain, JWT filter order, route authorization, and CORS.
-- Key parts: `securityFilterChain` (permits public `GET /api/jobs/status/**` and restricts `GET /api/proposals` & `/api/proposals/status/**` to `ROLE_ADMIN`, backed by controller-level `AccessDeniedException` checks in `ProposalController`), `authenticationManager`, `corsConfigurationSource`.
+- Key parts: `securityFilterChain` (permits public `GET /api/jobs/status/**` and restricts `GET /api/proposals` & `/api/proposals/status/**` to `ROLE_ADMIN`, backed by controller-level `AccessDeniedException` checks in `ProposalController`), `authenticationManager`, `corsConfigurationSource` (reads `app.cors.allowed-origins`).
 - Connects to: `JwtFilter`, all REST controllers, `WebSocketConfig` (`/ws/**` permitted at HTTP layer; STOMP auth enforced in channel interceptor).
 - Why it is written this way: `STATELESS` session policy fits JWT APIs; ordering specific matchers (`/api/jobs/my-jobs`, `/api/jobs/status/**`, `GET /api/proposals`) before broad wildcards prevents accidentally exposing or over-restricting routes.
 - Check yourself: Why is CSRF disabled here? Why check `ROLE_ADMIN` in both `SecurityConfig` and `ProposalController`?
@@ -87,17 +87,17 @@ Browser (React 18 + Vite)
 
 ### Freelancing_Service/src/main/java/com/marketplace/payment/PaymentService.java
 - Purpose: Coordinates Razorpay escrow orders, HMAC-SHA256 verification/webhooks, ledger entries, and race-safe freelancer withdrawals.
-- Key parts: `initiateEscrowPayment` (also returns public `keyId` for Checkout), `verifyEscrowPayment`, `handleRazorpayWebhook`, `completeEscrowFunding`, `recordMilestoneRelease`, `withdraw` (locks user row via `UserRepository.findByIdForUpdate`), `verifyHmacSha256`, `toPaise`.
+- Key parts: `initiateEscrowPayment` (also returns public `keyId` for Checkout), `verifyEscrowPayment` (`NOT_SUPPORTED` — validates ownership/HMAC in a short read, calls `razorpayGateway.fetchPayment()` **outside** any DB lock/connection, then locks `Contract` only for the short ledger write), `handleRazorpayWebhook`, `completeEscrowFunding`, `recordMilestoneRelease` (delegates to `ContractService.recordMilestoneRelease`), `withdraw` (locks user row via `UserRepository.findByIdForUpdate`), `verifyHmacSha256`, `toPaise`.
 - Connects to: `PaymentController`, `RazorpayGateway`, `UserRepository`, `LedgerEntryRepository`, `ContractRepository`, `ContractService`.
 - Why it is written this way: `MessageDigest.isEqual` prevents timing attacks on HMAC comparisons; unique `idempotency_key` + `findByIdForUpdate` makes concurrent `/verify` and webhook deliveries execute once; locking the `User` row in `withdraw` prevents two concurrent withdrawals with different `Idempotency-Key`s from double-spending.
 - Check yourself: What happens if Razorpay sends the exact same `payment.captured` webhook twice? What race condition did locking the `User` row in `withdraw()` fix?
 
 ### Freelancing_Service/src/main/java/com/marketplace/user/ProfileController.java
-- Purpose: Exposes authenticated profile retrieval/update, picture uploads, and client/freelancer directory endpoints.
-- Key parts: `getMe`, `updateProfile`, `uploadProfilePicture`, `getFreelancers`, `getClients`.
-- Connects to: `SecurityUtil`, `UserRepository`, `UserProfileDTO`.
-- Why it is written this way: Returns `UserProfileDTO` so password hashes are never serialized.
-- Check yourself: Why is checking only `file.getContentType()` insufficient for upload security?
+- Purpose: Exposes authenticated profile retrieval/update, validated picture uploads, and client/freelancer directory endpoints.
+- Key parts: `getMe`, `updateProfile`, `uploadProfilePicture` (reads `app.file.upload-dir`, validates PNG/JPEG/WebP magic bytes via `detectImageExtension`), `getFreelancers`, `getClients`.
+- Connects to: `SecurityUtil`, `UserRepository`, `UserProfileDTO`, `application-prod.properties` (`app.file.upload-dir`).
+- Why it is written this way: Returns `UserProfileDTO` so password hashes are never serialized; checking file header magic bytes stops spoofed `Content-Type` uploads (e.g. HTML/JS disguised as `image/png`).
+- Check yourself: Why is checking only `file.getContentType()` insufficient for upload security? What still needs upgrading for cloud deploys?
 
 ### freelancing-frontend/src/utils/razorpayCheckout.js
 - Purpose: Shared client helper that creates a server-side Razorpay order, opens Checkout, and resolves **only** after `POST /api/payments/escrow/{id}/verify` confirms `escrowFunded === true`.
@@ -125,6 +125,8 @@ Browser (React 18 + Vite)
 - **`spec/SPEC.md` reflects actual code first:** Existing PostgreSQL/Flyway/WebSocket/Razorpay implementation is documented as-is; discovered security/config issues are queued in `spec/TASKS.md` rather than silently assumed fixed.
 - **`PLATFORM_FEE` added to `SPEC.md` ahead of `T-004`:** Documents the target ledger entry type for milestone fee deduction so implementation in Phase 0.5 matches the spec.
 - **Consolidated to one monorepo:** `Freelancer-Job-MarketPlace-SpringBoot-` tracks both `Freelancing_Service/` and `freelancing-frontend/` (106 regular files). The leftover nested `freelancing-frontend/.git/` folder (old `2026-02-17` snapshot, no missing files on `upgrade`) was moved outside the project as a backup so all PRs, Issues, and CI run in one repo.
+- **`T-105` ledger deduplication without circular beans:** Because `PaymentService` already depends on `ContractService`, `ContractService.recordMilestoneRelease()` holds the single milestone-release + `PLATFORM_FEE` write path and `PaymentService.recordMilestoneRelease()` delegates to it.
+- **`T-106` non-blocking Razorpay verification:** `verifyEscrowPayment()` runs with `TxType.NOT_SUPPORTED` and two short `TransactionTemplate` blocks so slow external HTTP calls never hold a PostgreSQL lock or HikariCP connection.
 - *(Append new architectural decisions here after each task.)*
 
 ## 5. Self-test interview questions
