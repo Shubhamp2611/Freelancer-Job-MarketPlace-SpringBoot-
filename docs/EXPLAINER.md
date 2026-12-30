@@ -80,10 +80,10 @@ Browser (React 18 + Vite)
 
 ### Freelancing_Service/src/main/java/com/marketplace/contract/ContractService.java
 - Purpose: Manages contracts, milestones, escrow state, reviews, messages, and dispute workflows.
-- Key parts: `createContract`, `fundEscrow`, `submitMilestone`, `approveMilestone`, `requestRevision`, `completeContract`, `submitReview`, `sendMessage`, `raiseDispute`, `resolveDispute`.
+- Key parts: `createContract`, `fundEscrow`, `submitMilestone`, `approveMilestone` (deducts 10% `PLATFORM_FEE`, credits net `MILESTONE_RELEASE`, subtracts gross from `amountInEscrow`), `requestRevision`, `completeContract`, `submitReview`, `sendMessage`, `raiseDispute`, `resolveDispute`.
 - Connects to: `ContractController`, `AdminController`, `PaymentService`, `LedgerEntryRepository`, `SimpMessagingTemplate`.
-- Why it is written this way: Uses `BigDecimal` (`RoundingMode.HALF_UP`) to avoid floating-point rounding bugs on money and checks `ESCROW_HOLD` ledger existence as defense-in-depth before funding escrow.
-- Check yourself: Why should `approveMilestone` delegate ledger creation to `PaymentService` rather than constructing `LedgerEntry` directly?
+- Why it is written this way: Uses `BigDecimal` (`RoundingMode.HALF_UP`) to avoid floating-point rounding bugs on money and checks `ESCROW_HOLD` ledger existence as defense-in-depth before funding escrow. On each milestone release, `gross` leaves escrow while `net` (`gross - 10% fee`) is credited to the freelancer so `PaymentService.withdraw()` can never pay out platform fees.
+- Check yourself: Why must `amountInEscrow` decrease by the **gross** milestone amount while `amountPaidToFreelancer` increases by the **net** amount? Why should `approveMilestone` delegate ledger creation to `PaymentService` rather than constructing `LedgerEntry` directly?
 
 ### Freelancing_Service/src/main/java/com/marketplace/payment/PaymentService.java
 - Purpose: Coordinates Razorpay escrow orders, HMAC-SHA256 verification/webhooks, ledger entries, and freelancer withdrawals.

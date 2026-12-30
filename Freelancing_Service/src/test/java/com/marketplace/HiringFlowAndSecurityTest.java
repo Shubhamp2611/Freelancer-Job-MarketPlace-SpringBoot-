@@ -25,9 +25,18 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.marketplace.payment.RazorpayGateway;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+import com.marketplace.payment.LedgerEntry;
+import com.marketplace.payment.LedgerEntryRepository;
+import com.marketplace.payment.LedgerEntryType;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:hiringflowdb;DB_CLOSE_DELAY=-1;NON_KEYWORDS=USER",
@@ -51,6 +60,9 @@ class HiringFlowAndSecurityTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private LedgerEntryRepository ledgerRepository;
 
     @MockitoBean
     private RazorpayGateway razorpayGateway;
@@ -201,12 +213,45 @@ class HiringFlowAndSecurityTest {
                         .param("deliverables", "https://github.com/example/repo"))
                 .andExpect(status().isOk());
 
-        // 7. Client A approves milestone -> PAID
+        // 7. Client A approves milestone -> PAID (net of 10% platform fee)
         mockMvc.perform(put("/api/contracts/milestones/" + milestoneId + "/approve")
                         .header("Authorization", "Bearer " + clientAToken)
                         .param("feedback", "Great work"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.amountPaidToFreelancer").value(1000.0));
+                .andExpect(jsonPath("$.amountPaidToFreelancer").value(900.0))
+                .andExpect(jsonPath("$.amountInEscrow").value(0.0));
+
+        // Verify MILESTONE_RELEASE (net) and PLATFORM_FEE ledger entries
+        List<LedgerEntry> ledgerEntries = ledgerRepository.findByContractIdOrderByCreatedAtAsc(contractId);
+        LedgerEntry releaseEntry = ledgerEntries.stream()
+                .filter(e -> e.getEntryType() == LedgerEntryType.MILESTONE_RELEASE)
+                .findFirst().orElseThrow();
+        LedgerEntry feeEntry = ledgerEntries.stream()
+                .filter(e -> e.getEntryType() == LedgerEntryType.PLATFORM_FEE)
+                .findFirst().orElseThrow();
+        assertEquals(0, releaseEntry.getAmount().compareTo(new BigDecimal("900.00")));
+        assertEquals(0, feeEntry.getAmount().compareTo(new BigDecimal("100.00")));
+        assertNull(feeEntry.getUser());
+
+        // Freelancer cannot withdraw gross amount or more than net earnings
+        mockMvc.perform(post("/api/payments/withdraw")
+                        .header("Authorization", "Bearer " + freelancerToken)
+                        .header("Idempotency-Key", "w-over-gross-" + contractId)
+                        .param("amount", "1000.00"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/payments/withdraw")
+                        .header("Authorization", "Bearer " + freelancerToken)
+                        .header("Idempotency-Key", "w-over-net-" + contractId)
+                        .param("amount", "900.01"))
+                .andExpect(status().isBadRequest());
+
+        // Withdrawing exact net earnings succeeds
+        mockMvc.perform(post("/api/payments/withdraw")
+                        .header("Authorization", "Bearer " + freelancerToken)
+                        .header("Idempotency-Key", "w-exact-net-" + contractId)
+                        .param("amount", "900.00"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.amount").value(900.0));
 
         // 8. Client A completes contract
         mockMvc.perform(put("/api/contracts/" + contractId + "/complete")

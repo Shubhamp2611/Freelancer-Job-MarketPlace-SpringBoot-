@@ -179,7 +179,7 @@ class PostgresIntegrationTest {
         mockMvc.perform(put("/api/contracts/milestones/" + milestoneId + "/approve")
                         .header("Authorization", "Bearer " + clientToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.amountPaidToFreelancer").value(500.0));
+                .andExpect(jsonPath("$.amountPaidToFreelancer").value(450.0));
 
         mockMvc.perform(put("/api/contracts/" + contractId + "/complete")
                         .header("Authorization", "Bearer " + clientToken)
@@ -191,7 +191,7 @@ class PostgresIntegrationTest {
                         .header("Authorization", "Bearer " + freelancerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].entryType").value("MILESTONE_RELEASE"))
-                .andExpect(jsonPath("$[0].amount").value(500.0));
+                .andExpect(jsonPath("$[0].amount").value(450.0));
 
         mockMvc.perform(get("/api/jobs/search")
                         .param("type", "FIXED_PRICE")

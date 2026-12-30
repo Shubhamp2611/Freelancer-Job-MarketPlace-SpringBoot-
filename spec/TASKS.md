@@ -13,7 +13,7 @@ After EVERY task: update `docs/EXPLAINER.md`, run the relevant check, and commit
   Done when: roadmap references PostgreSQL and accurately reflects Flyway `V1`–`V4` and WebSocket status.
 
 ## Phase 0.5: Money fixes (before Phase 1)
-- [ ] **T-004 Deduct the platform fee on each milestone release.**
+- [x] **T-004 Deduct the platform fee on each milestone release.**
   Done when: a test shows a freelancer can't withdraw more than their earnings, and a `PLATFORM_FEE` entry is recorded.
 - [ ] **T-005 Check admin refunds after a partial release.**
   Done when: a test shows released money is never refunded.
