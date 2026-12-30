@@ -3,6 +3,7 @@ package com.marketplace.proposal;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -53,14 +54,14 @@ public class ProposalController {
     
  // Add these methods to ProposalController.java
 
- // GET: Get all proposals (ADMIN only or with proper permissions)
+ // GET: Get all proposals (ADMIN only)
  @GetMapping
  public ResponseEntity<List<ProposalResponseDTO>> getAllProposals(
          @RequestParam(required = false) ProposalStatus status) {
-     
-     // Only admins or users with specific roles should access all proposals
-     // For now, we'll allow access but you might want to add security checks
-     
+     if (!securityUtil.isAdmin()) {
+         throw new AccessDeniedException("Only admins can list all proposals");
+     }
+
      List<ProposalResponseDTO> proposals;
      if (status != null) {
          proposals = proposalService.getProposalsByStatus(status);
@@ -71,11 +72,14 @@ public class ProposalController {
      return ResponseEntity.ok(proposals);
  }
 
- // GET: Get proposals by status
+ // GET: Get proposals by status (ADMIN only)
  @GetMapping("/status/{status}")
  public ResponseEntity<List<ProposalResponseDTO>> getProposalsByStatus(
          @PathVariable ProposalStatus status) {
-     
+     if (!securityUtil.isAdmin()) {
+         throw new AccessDeniedException("Only admins can list proposals by status");
+     }
+
      List<ProposalResponseDTO> proposals = proposalService.getProposalsByStatus(status);
      return ResponseEntity.ok(proposals);
  }

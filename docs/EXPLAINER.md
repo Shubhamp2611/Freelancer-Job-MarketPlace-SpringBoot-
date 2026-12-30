@@ -52,10 +52,10 @@ Browser (React 18 + Vite)
 
 ### Freelancing_Service/src/main/java/com/marketplace/security/SecurityConfig.java
 - Purpose: Configures stateless Spring Security filter chain, JWT filter order, route authorization, and CORS.
-- Key parts: `securityFilterChain`, `authenticationManager`, `corsConfigurationSource`.
+- Key parts: `securityFilterChain` (permits public `GET /api/jobs/status/**` and restricts `GET /api/proposals` & `/api/proposals/status/**` to `ROLE_ADMIN`, backed by controller-level `AccessDeniedException` checks in `ProposalController`), `authenticationManager`, `corsConfigurationSource`.
 - Connects to: `JwtFilter`, all REST controllers, `WebSocketConfig` (`/ws/**` permitted at HTTP layer; STOMP auth enforced in channel interceptor).
-- Why it is written this way: `STATELESS` session policy fits JWT APIs; ordering `/api/jobs/my-jobs` before `/api/jobs/*` prevents the wildcard GET matcher from exposing client-only routes.
-- Check yourself: Why is CSRF disabled here? What happens when a client calls `GET /api/proposals` with a `FREELANCER` JWT right now?
+- Why it is written this way: `STATELESS` session policy fits JWT APIs; ordering specific matchers (`/api/jobs/my-jobs`, `/api/jobs/status/**`, `GET /api/proposals`) before broad wildcards prevents accidentally exposing or over-restricting routes.
+- Check yourself: Why is CSRF disabled here? Why check `ROLE_ADMIN` in both `SecurityConfig` and `ProposalController`?
 
 ### Freelancing_Service/src/main/java/com/marketplace/exception/GlobalExceptionHandler.java
 - Purpose: Central `@RestControllerAdvice` turning thrown exceptions into consistent JSON error payloads (`timestamp`, `status`, `error`, `message`).

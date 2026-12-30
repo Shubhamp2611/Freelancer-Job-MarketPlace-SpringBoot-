@@ -5,7 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import com.marketplace.exception.GlobalExceptionHandler;
+import com.marketplace.user.Role;
+import com.marketplace.user.User;
+import com.marketplace.user.UserRepository;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -43,6 +47,12 @@ class SecurityAndEndpointsTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     @Test
     void openJobsIsPublicAndMyJobsRequiresClientAuth() throws Exception {
@@ -116,5 +126,53 @@ class SecurityAndEndpointsTest {
         assertEquals("Internal Server Error", response.getBody().get("error"));
         assertEquals("An unexpected error occurred", response.getBody().get("message"));
         assertFalse(response.getBody().toString().contains("internal-sql-secret-detail"));
+    }
+
+    @Test
+    void proposalListingRequiresAdminAndJobsByStatusIsPublic() throws Exception {
+        mockMvc.perform(get("/api/jobs/status/OPEN"))
+                .andExpect(status().isOk());
+
+        // Register a client and freelancer
+        String clientBody = "{\"name\":\"P Client\",\"email\":\"pclient@test.com\",\"password\":\"password123\",\"role\":\"CLIENT\"}";
+        JsonNode clientJson = objectMapper.readTree(mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON).content(clientBody))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        String clientToken = clientJson.has("accessToken") ? clientJson.get("accessToken").asText() : clientJson.get("token").asText();
+
+        String flBody = "{\"name\":\"P FL\",\"email\":\"pfl@test.com\",\"password\":\"password123\",\"role\":\"FREELANCER\"}";
+        JsonNode flJson = objectMapper.readTree(mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON).content(flBody))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        String flToken = flJson.has("accessToken") ? flJson.get("accessToken").asText() : flJson.get("token").asText();
+
+        // Non-admins blocked (403)
+        mockMvc.perform(get("/api/proposals").header("Authorization", "Bearer " + clientToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/proposals/status/PENDING").header("Authorization", "Bearer " + clientToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/proposals").header("Authorization", "Bearer " + flToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/proposals/status/PENDING").header("Authorization", "Bearer " + flToken))
+                .andExpect(status().isForbidden());
+
+        // Admin allowed (200)
+        User admin = new User();
+        admin.setName("Admin");
+        admin.setEmail("admin-prop@test.com");
+        admin.setPassword(passwordEncoder.encode("password123"));
+        admin.setRole(Role.ADMIN);
+        userRepository.save(admin);
+
+        JsonNode adminJson = objectMapper.readTree(mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"admin-prop@test.com\",\"password\":\"password123\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        String adminToken = adminJson.has("accessToken") ? adminJson.get("accessToken").asText() : adminJson.get("token").asText();
+
+        mockMvc.perform(get("/api/proposals").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/proposals/status/PENDING").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
     }
 }
