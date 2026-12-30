@@ -9,7 +9,7 @@ Clients need a trustworthy way to post projects, review proposals, fund escrow, 
 - `CLIENT` — posts/updates/cancels own jobs, views proposals on own jobs, accepts/rejects proposals, creates contracts, funds escrow via Razorpay, approves/requests revisions on milestones, completes contracts, rates freelancers.
 - `FREELANCER` — browses/searches jobs, submits/withdraws proposals, submits milestone deliverables, reviews completed contracts, withdraws released earnings.
 - `ADMIN` — views dashboard stats, financial reports, and user list; resolves disputed contracts (`ACTIVE | COMPLETED | CANCELLED`, with refund ledger entry on cancellation). Self-registration as `ADMIN` is blocked.
-- `USER` — fallback default role if `role` is omitted at registration (should be tightened or explicitly rejected in hardening tasks).
+- `USER` — legacy enum value kept for compatibility; `AuthService.register()` requires `CLIENT` or `FREELANCER` (`T-104`).
 
 ## 2. Scope
 **In-Scope (current platform + hardening backlog):**
@@ -92,7 +92,7 @@ Freelancer-Job-MarketPlace-SpringBoot-/
 - **`contracts` (`Contract`):** `id`, `proposal_id` (unique FK), `job_id` (unique FK), `client_id` (FK), `freelancer_id` (FK), `title`, `description`, `status`, `total_amount`, `platform_fee`, `freelancer_earnings`, `start_date`, `end_date`, `deadline`, `created_at`, `completed_at`, `cancelled_at`, `cancellation_reason`, `client_rating`, `freelancer_rating`, `client_review`, `freelancer_review`, `escrow_funded`, `escrow_funded_at`, `amount_paid_to_freelancer`, `amount_in_escrow`, `protection_period`.
 - **`milestones` (`Milestone`):** `id`, `contract_id` (FK), `title`, `description`, `amount`, `status`, `due_date`, `completed_at`, `paid_at`, `deliverables`, `client_feedback`, `sequence`, `created_at`.
 - **`contract_messages` (`ContractMessage`):** `id`, `contract_id` (FK), `sender_id` (FK), `message`, `send_at`, `is_read`, `read_at`, `attachment_url`, `attachment_name`, `type`.
-- **`ledger_entries` (`LedgerEntry`):** `id`, `contract_id` (FK), `milestone_id` (nullable FK), `user_id` (nullable FK), `entry_type` (`ESCROW_HOLD | MILESTONE_RELEASE | PLATFORM_FEE | WITHDRAWAL | REFUND`; `PLATFORM_FEE` planned in `T-004`), `amount`, `idempotency_key` (unique), `provider_reference`, `status` (`PENDING | COMPLETED`), `created_at`.
+- **`ledger_entries` (`LedgerEntry`):** `id`, `contract_id` (FK), `milestone_id` (nullable FK), `user_id` (nullable FK), `entry_type` (`ESCROW_HOLD | MILESTONE_RELEASE | PLATFORM_FEE | WITHDRAWAL | REFUND`), `amount`, `idempotency_key` (unique), `provider_reference`, `status` (`PENDING | COMPLETED`), `created_at`.
 
 ## 6. API Contract (current implementation)
 Auth header: `Authorization: Bearer <jwt>` (stateless).
@@ -134,7 +134,7 @@ Auth header: `Authorization: Bearer <jwt>` (stateless).
 | GET | `/api/contracts/my-contracts` | authenticated | Active contracts for current user | 200 |
 | GET | `/api/contracts/{contractId}/milestones` | client or freelancer | Milestones ordered by `sequence` | 200 |
 | PUT | `/api/contracts/milestones/{milestoneId}/submit` | `FREELANCER` (owner) | Submit deliverables (requires `ACTIVE` + `escrowFunded`) | 200 |
-| PUT | `/api/contracts/milestones/{milestoneId}/approve` | `CLIENT` (owner) | Mark `PAID`, release escrow, write `MILESTONE_RELEASE` ledger entry | 200 |
+| PUT | `/api/contracts/milestones/{milestoneId}/approve` | `CLIENT` (owner) | Mark `PAID`, deduct 10% `PLATFORM_FEE`, credit net `MILESTONE_RELEASE`, release escrow | 200 |
 | PUT | `/api/contracts/milestones/{milestoneId}/request-revision` | `CLIENT` (owner) | Move `SUBMITTED` -> `REVISION_REQUESTED` | 200 |
 | PUT | `/api/contracts/{contractId}/complete` | `CLIENT` (owner) | Complete contract once all milestones are `PAID`/`COMPLETED` (rating 1–5) | 200 |
 | PUT | `/api/contracts/{contractId}/review` | `FREELANCER` (owner) | Review completed contract (rating 1–5) | 200 |
@@ -174,7 +174,7 @@ Auth header: `Authorization: Bearer <jwt>` (stateless).
     "message": "field: error message"
   }
   ```
-- Mappings: `AccessDeniedException` -> `403`, `MethodArgumentNotValidException` -> `400`, `RuntimeException` -> `400` *(broad — to refine in `spec/TASKS.md`)*, `Exception` -> `500` *(currently exposes `ex.getMessage()` — to harden)*.
+- Mappings: `AccessDeniedException` -> `403`, `MethodArgumentNotValidException` -> `400`, `RuntimeException` -> `400` *(broad — domain exceptions optional future cleanup)*, `Exception` -> `500` *(logs stack trace server-side via SLF4J, returns `"An unexpected error occurred"`).*
 
 ## 9. Environment Variables (placeholders only)
 - **Backend / Docker Compose:** `DB_URL` / `DATABASE_URL`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `JWT_EXPIRATION_MS`, `CORS_ALLOWED_ORIGINS`, `BACKEND_PORT`, `PORT`, `JPA_DDL_AUTO`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `RAZORPAY_CURRENCY`.
@@ -194,13 +194,15 @@ Auth header: `Authorization: Bearer <jwt>` (stateless).
 - [ ] Fresh `docker compose up --build` starts cleanly with Flyway `validate`
 
 ## 11. Known Limitations & Risks
-1. **Committed credentials in `.env.example`:** `Freelancing_Service/.env.example` appears to contain a real Neon PostgreSQL URL, username, and password — rotate immediately and replace with placeholders.
-2. **Proposal listing authorization gap:** `ProposalController.getAllProposals` and `getProposalsByStatus` lack `ROLE_ADMIN` checks.
-3. **Config drift:** `SecurityConfig` hardcodes CORS origins instead of reading `app.cors.allowed-origins`; `ProfileController` hardcodes `uploads/profiles/` instead of `app.file.upload-dir` and checks only client-supplied `Content-Type` (local disk is also ephemeral on Render).
-4. **Error handling:** `GlobalExceptionHandler` leaks `ex.getMessage()` on `500` and maps all `RuntimeException`s to `400`.
-5. **Email delivery not wired:** `forgotPassword` and `register` create DB tokens, and HTML templates exist in `resources/templates/`, but no mail sender is configured/called.
-6. **Service duplication:** `ContractService.approveMilestone` writes `MILESTONE_RELEASE` ledger entries directly rather than delegating to `PaymentService.recordMilestoneRelease`.
-7. **Legacy schema/route quirks:** `refersh_token` table typo in `V1__init.sql`; `GET /api/jobs/status/{status}` falls under `/api/jobs/**` (`ROLE_CLIENT`) in `SecurityConfig`; `AuthController.register` returns `200` instead of `201`; `PaymentController.withdraw` picks an arbitrary contract FK from user history.
-8. **No automated frontend tests** (`package.json` has no `test` script), and `PROJECT_ROADMAP.md` has stale MySQL/Flyway/WebSocket entries.
-9. **Rate limiting properties** in `application-prod.properties` are defined but not enforced in code.
-10. **Token storage:** Frontend stores JWT and refresh token in `localStorage` (XSS trade-off).
+*(Resolved in Phases 0–3: `.env.example` sanitized; `ROLE_ADMIN` enforced on `GET /api/proposals*`; `app.cors.allowed-origins` & `app.file.upload-dir` externalized with magic-byte validation & `UploadResourceConfig`; `GlobalExceptionHandler` masks `500` errors; `PLATFORM_FEE` deducted on milestone release; `computeLedgerRefundable` caps cancellation refunds; `verifyEscrowPayment` calls Razorpay outside DB lock; `@JsonIgnore` on `User.password`; milestone ledger write centralized in `ContractService.recordMilestoneRelease`; Razorpay Checkout + `/verify` wired in UI; live chat/wallet/admin/disputes/reset UI wired.)*
+
+1. **Previously exposed Neon credentials in Git history:** `Freelancing_Service/.env.example` was sanitized, but old values stay in Git history — **must rotate the Neon DB password in Neon Console + Render**.
+2. **Ephemeral local disk uploads:** Profile pictures are saved under `uploads/profiles/` on local disk (lost on Render container restart). Replace with S3/GCS/Cloudinary for production.
+3. **Email delivery not wired:** `forgotPassword` and `register` create DB tokens and HTML templates exist in `resources/templates/`, but no mail sender is configured/called.
+4. **Legacy schema/route quirks:** `refersh_token` table typo in `V1__init.sql`; `AuthController.register` returns `200` instead of `201`; `AuthService.resetPassword()` enforces min 6 chars while `RegistrationRequest` enforces min 8; `PaymentController.withdraw` picks an arbitrary contract FK from user history.
+5. **No automated frontend unit tests:** Frontend gate uses `npm run build` + live Chrome QA (`T-203`).
+6. **Remaining frontend polish/mocks:** `FreelancersPage.js` and `PortfolioPage.js` still contain mock data; `getRecommendedFreelancers` has no UI page yet; some non-contract pages still show `$`; `ProfilePage.js` displays `0 Jobs` because `/api/profile/me` omits job counts; `Login.js` demo buttons & `TEST_CREDENTIALS.js` contain demo credential literals.
+7. **Rate limiting properties** in `application-prod.properties` are defined but not enforced in code.
+8. **Token storage:** Frontend stores JWT and refresh token in `localStorage` (XSS trade-off vs `HttpOnly` cookies).
+9. **Single-JVM WebSocket broker & chat outbox:** `WebSocketConfig` uses `enableSimpleBroker` (doesn't fan out across multiple backend replicas) and `ContractService.sendMessage` broadcasts inside `@Transactional`.
+10. **Broad `RuntimeException` -> `400` mapping** in `GlobalExceptionHandler` (no distinct `404`/`409` domain exceptions yet).

@@ -2,9 +2,10 @@ services:
   - type: web
     name: freelance-backend
     runtime: docker
-    repo: https://github.com/yourusername/freelance-backend  # Update this!
+    repo: https://github.com/Shubhamp2611/Freelancer-Job-MarketPlace-SpringBoot-
     plan: free
-    branch: main
+    branch: master
+    rootDir: Freelancing_Service
     dockerfilePath: ./Dockerfile
     envVars:
       - key: SPRING_PROFILES_ACTIVE
@@ -21,5 +22,13 @@ services:
         sync: false
       - key: DB_PASSWORD
         sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: RAZORPAY_CURRENCY
+        value: INR
     healthCheckPath: /actuator/health
     autoDeploy: true

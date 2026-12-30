@@ -57,9 +57,9 @@ After EVERY task: update `docs/EXPLAINER.md`, run the relevant check, and commit
 **REVIEW GATE 3 — end-to-end demo in the browser.**
 
 ## Phase 4 — Final Quality & Release Prep
-- [ ] **T-401 Complete `docs/TESTING.md`.** Verify every row matches `spec/SPEC.md` Section 10; human fills actual test results.
-- [ ] **T-402 Finalize `docs/EXPLAINER.md`.** Ensure all modified files, request lifecycles, decisions, and interview Q&As reflect the final code.
-- [ ] **T-403 Update/verify root `README.md` & fresh-clone check.** Document architecture, setup, env vars (placeholders only), how to run backend/frontend/Docker/tests, and known limitations from `SPEC.md` Section 11. Test a fresh setup cleanly.
-- [ ] **T-404 CI/CD & deployment check.** Confirm `.github/workflows/ci.yml` passes, Docker healthcheck stays green, and Render/Vercel environment variables are configured (including rotated Neon DB credentials).
+- [x] **T-401 Complete `docs/TESTING.md`.** Verify every row matches `spec/SPEC.md` Section 10; human fills actual test results.
+- [x] **T-402 Finalize `docs/EXPLAINER.md`.** Ensure all modified files, request lifecycles, decisions, and interview Q&As reflect the final code.
+- [x] **T-403 Update/verify root `README.md` & fresh-clone check.** Document architecture, setup, env vars (placeholders only), how to run backend/frontend/Docker/tests, and known limitations from `SPEC.md` Section 11. Test a fresh setup cleanly.
+- [ ] **T-404 CI/CD & deployment check.** Confirm `.github/workflows/ci.yml` passes, Docker healthcheck stays green, and Render/Vercel environment variables are configured (including rotated Neon DB credentials). *(Config updated in `ci.yml` & `render.yaml`; Neon/Render rotation + Vercel monorepo source switch remain human actions.)*
 
 **FINAL GATE — human reviews, confirms manual QA in `docs/TESTING.md`, and ships.**
