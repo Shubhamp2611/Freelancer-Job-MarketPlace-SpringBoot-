@@ -59,11 +59,11 @@ const CompleteContract = () => {
 
     try {
       setCompleting(true);
+      setError('');
       await contractAPI.completeContract(id, rating, review);
-      alert('✅ Contract completed successfully!');
       navigate(`/contracts/${id}`);
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to complete contract');
+      setError(err.response?.data?.message || err.message || 'Failed to complete contract');
     } finally {
       setCompleting(false);
     }
@@ -124,17 +124,17 @@ const CompleteContract = () => {
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                 <Typography>Total Amount:</Typography>
-                <Typography>${contract.totalAmount}</Typography>
+                <Typography>₹{contract.totalAmount}</Typography>
               </Box>
               
               <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                 <Typography>Amount Paid:</Typography>
-                <Typography>${contract.amountPaidToFreelancer}</Typography>
+                <Typography>₹{contract.amountPaidToFreelancer}</Typography>
               </Box>
               
               <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                 <Typography>Remaining in Escrow:</Typography>
-                <Typography>${contract.amountInEscrow}</Typography>
+                <Typography>₹{contract.amountInEscrow}</Typography>
               </Box>
             </Box>
           </CardContent>
@@ -163,7 +163,7 @@ const CompleteContract = () => {
             <Rating
               value={rating}
               onChange={(event, newValue) => {
-                setRating(newValue);
+                if (newValue) setRating(newValue);
               }}
               size="large"
             />
@@ -199,7 +199,7 @@ const CompleteContract = () => {
           </Button>
           
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
-            Final step: Remaining ${contract.amountInEscrow} will be released to {contract.freelancerName}
+            Final step: Remaining ₹{contract.amountInEscrow} will be released to {contract.freelancerName}
           </Typography>
         </Box>
       </Paper>

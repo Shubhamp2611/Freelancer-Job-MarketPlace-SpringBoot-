@@ -99,6 +99,13 @@ Browser (React 18 + Vite)
 - Why it is written this way: Returns `UserProfileDTO` so password hashes are never serialized; checking file header magic bytes stops spoofed `Content-Type` uploads (e.g. HTML/JS disguised as `image/png`).
 - Check yourself: Why is checking only `file.getContentType()` insufficient for upload security? What still needs upgrading for cloud deploys?
 
+### freelancing-frontend/src/components/contracts/MilestoneTracker.js
+- Purpose: Renders ordered contract milestones with role-gated submit, approve, and revision actions inside `ContractDetails.js`.
+- Key parts: React Query v5 `useQuery({ queryKey, queryFn, enabled })` and `useMutation({ mutationFn, onSuccess, onError })`, per-row `inputs` map, inline error/success `<Alert>`s, empty state, null-safe due date, `₹` display.
+- Connects to: `ContractDetails.js`, `contractAPI.js` (`getMilestones`, `submitMilestone`, `approveMilestone`, `requestRevision`).
+- Why it is written this way: Upgraded from removed React Query v4 positional args (which crashed under `@tanstack/react-query` `^5.8.4`) and replaced shared feedback + `window.prompt()`/`alert()` with safe per-row inline controls.
+- Check yourself: Why did `useQuery(['milestones', contractId], fn)` break in TanStack React Query v5?
+
 ### freelancing-frontend/src/utils/razorpayCheckout.js
 - Purpose: Shared client helper that creates a server-side Razorpay order, opens Checkout, and resolves **only** after `POST /api/payments/escrow/{id}/verify` confirms `escrowFunded === true`.
 - Key parts: `payEscrowWithRazorpay(contractId, description)` — calls `paymentAPI.createEscrowPayment`, checks `keyId` (from server or `VITE_RAZORPAY_KEY_ID`) + `orderId` + `window.Razorpay`, handles `handler`, `modal.ondismiss`, and `payment.failed` with a `settled` guard.
@@ -127,6 +134,7 @@ Browser (React 18 + Vite)
 - **Consolidated to one monorepo:** `Freelancer-Job-MarketPlace-SpringBoot-` tracks both `Freelancing_Service/` and `freelancing-frontend/` (106 regular files). The leftover nested `freelancing-frontend/.git/` folder (old `2026-02-17` snapshot, no missing files on `upgrade`) was moved outside the project as a backup so all PRs, Issues, and CI run in one repo.
 - **`T-105` ledger deduplication without circular beans:** Because `PaymentService` already depends on `ContractService`, `ContractService.recordMilestoneRelease()` holds the single milestone-release + `PLATFORM_FEE` write path and `PaymentService.recordMilestoneRelease()` delegates to it.
 - **`T-106` non-blocking Razorpay verification:** `verifyEscrowPayment()` runs with `TxType.NOT_SUPPORTED` and two short `TransactionTemplate` blocks so slow external HTTP calls never hold a PostgreSQL lock or HikariCP connection.
+- **`T-203` frontend testing decision:** Keep `npm run build` + live Chrome E2E verification instead of adding new Vitest/RTL dependencies (per `AGENTS.md` minimal-dependency rule; revisit if frontend logic grows).
 - *(Append new architectural decisions here after each task.)*
 
 ## 5. Self-test interview questions

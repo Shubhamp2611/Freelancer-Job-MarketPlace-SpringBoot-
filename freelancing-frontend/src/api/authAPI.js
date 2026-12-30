@@ -27,8 +27,10 @@ export const authAPI = {
   resetPassword: (data) => 
     axiosInstance.post('/auth/reset-password', data),
   
-  refreshToken: (refreshToken) => 
-    axiosInstance.post('/auth/refresh-token', refreshToken),
+  refreshToken: (refreshToken) =>
+    axiosInstance.post('/auth/refresh-token', refreshToken, {
+      headers: { 'Content-Type': 'text/plain' },
+    }),
   
   getCurrentUser: async () => {
     try {
@@ -39,6 +41,7 @@ export const authAPI = {
       // If 401, redirect to login
       if (error.response?.status === 401) {
         localStorage.removeItem('token');
+        localStorage.removeItem('refreshToken');
         localStorage.removeItem('user');
         window.location.href = '/login';
       }

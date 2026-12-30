@@ -325,7 +325,6 @@ class HiringFlowAndSecurityTest {
                   "description":"33.33 + 33.33 + 33.34",
                   "startDate":"2026-12-29T10:00:00",
                   "dueDate":"2027-01-20T10:00:00",
-                  "deadline":"2027-01-20T10:00:00",
                   "milestones":[
                     {"title":"M1","description":"Part 1","amount":33.33,"dueDate":"2027-01-05T10:00:00","sequence":1},
                     {"title":"M2","description":"Part 2","amount":33.33,"dueDate":"2027-01-12T10:00:00","sequence":2},
@@ -340,6 +339,7 @@ class HiringFlowAndSecurityTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.platformFee").value(10.0))
                 .andExpect(jsonPath("$.freelancerEarnings").value(90.0))
+                .andExpect(jsonPath("$.deadline").value("2027-01-20T10:00:00"))
                 .andReturn();
         long contractId = objectMapper.readTree(contractRes.getResponse().getContentAsString()).get("id").asLong();
 

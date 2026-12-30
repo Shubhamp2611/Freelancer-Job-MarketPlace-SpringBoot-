@@ -79,7 +79,7 @@ const ContractCard = ({ contract, userRole }) => {
           key="milestones"
           size="small"
           component={Link}
-          to={`/contracts/${contract.id}/milestones`}
+          to={`/contracts/${contract.id}`}
         >
           View Milestones
         </Button>
@@ -115,7 +115,7 @@ const ContractCard = ({ contract, userRole }) => {
         </Box>
         
         <Typography variant="body2" color="text.secondary" paragraph>
-          {contract.description.substring(0, 150)}...
+          {(contract.description || '').substring(0, 150)}
         </Typography>
         
         <Divider sx={{ my: 1.5 }} />
@@ -146,7 +146,7 @@ const ContractCard = ({ contract, userRole }) => {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <AttachMoney fontSize="small" color="action" />
             <Typography variant="body2">
-              Amount: ${contract.totalAmount} | Paid: ${contract.amountPaidToFreelancer}
+              Amount: ₹{contract.totalAmount} | Paid: ₹{contract.amountPaidToFreelancer}
             </Typography>
           </Box>
         </Box>
