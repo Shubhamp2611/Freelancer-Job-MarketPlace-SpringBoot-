@@ -558,10 +558,10 @@ const ClientDashboard = () => {
                     </Avatar>
                     <Box>
                       <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        New Proposals Received
+                        Pending Proposals
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        15 new proposals today
+                        {stats.pendingProposals} awaiting review
                       </Typography>
                     </Box>
                   </Box>
@@ -604,10 +604,10 @@ const ClientDashboard = () => {
                     </Avatar>
                     <Box>
                       <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        This Month's Spending
+                        Total Paid
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        $8,500 across {stats.activeContracts} projects
+                        ₹{Number(stats.totalSpent || 0).toLocaleString()} across {stats.activeContracts} active contracts
                       </Typography>
                     </Box>
                   </Box>

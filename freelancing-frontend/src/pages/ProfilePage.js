@@ -524,7 +524,7 @@ const ProfilePage = () => {
                     {[
                       { label: 'Rating', value: user?.rating ? `${user.rating}★` : 'N/A' },
                       { label: 'Jobs', value: user?.totalJobs || '0' },
-                      { label: 'Earned', value: user?.totalEarnings ? `$${user.totalEarnings}` : '$0' },
+                      { label: 'Earned', value: `₹${user?.totalEarnings || 0}` },
                     ].map(({ label, value }) => (
                       <Box key={label}>
                         <Typography sx={{ 
@@ -903,7 +903,7 @@ const ProfilePage = () => {
                       <Grid item xs={6} sm={3}>
                         <StatsCard 
                           icon={<AttachMoney />}
-                          value={`$${user.totalSpent || 0}`}
+                          value={`₹${user.totalSpent || 0}`}
                           label="Total Spent"
                           color="#FCD34D"
                         />
