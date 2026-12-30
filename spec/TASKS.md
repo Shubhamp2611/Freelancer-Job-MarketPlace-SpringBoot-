@@ -9,7 +9,7 @@ After EVERY task: update `docs/EXPLAINER.md`, run the relevant check, and commit
   Done when: existing structure is audited and captured in `spec/SPEC.md`.
 - [x] **T-002 Sanitize `.env.example` & verify git hygiene.** Replace real-looking Neon DB URL/username/password in `Freelancing_Service/.env.example` with safe placeholder values and document credential rotation for the user.
   Done when: `Freelancing_Service/.env.example` has placeholders only and no secrets appear in tracked config files.
-- [ ] **T-003 Align `PROJECT_ROADMAP.md` (or mark superseded).** Update stale MySQL/Flyway/duplicate WebSocket notes in `PROJECT_ROADMAP.md` to match PostgreSQL + `spec/SPEC.md`.
+- [x] **T-003 Align `PROJECT_ROADMAP.md` (or mark superseded).** Update stale MySQL/Flyway/duplicate WebSocket notes in `PROJECT_ROADMAP.md` to match PostgreSQL + `spec/SPEC.md`.
   Done when: roadmap references PostgreSQL and accurately reflects Flyway `V1`–`V4` and WebSocket status.
 
 ## Phase 0.5: Money fixes (before Phase 1)

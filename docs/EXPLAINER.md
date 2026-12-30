@@ -36,6 +36,13 @@ Browser (React 18 + Vite)
 - Check yourself: 2 interview questions you should be able to answer
 ```
 
+### PROJECT_ROADMAP.md
+- Purpose: High-level historical roadmap summary; points contributors to `spec/SPEC.md` and `spec/TASKS.md` as the source of truth.
+- Key parts: Current stack summary, architecture overview, historical fixes, 4-phase milestones, and next-step link.
+- Connects to: `spec/SPEC.md` and `spec/TASKS.md`.
+- Why it is written this way: Eliminated stale MySQL/CRA/Flyway/duplicate-WebSocket notes so new readers aren't misled while keeping historical context intact.
+- Check yourself: Which file wins if `PROJECT_ROADMAP.md` and `spec/SPEC.md` ever disagree?
+
 ### Freelancing_Service/.env.example & Freelancing_Service/.gitignore
 - Purpose: Documents required backend environment variables using placeholders only and prevents local `.env` files and runtime `uploads/` from being committed.
 - Key parts: Placeholder `DATABASE_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `JWT_EXPIRATION_MS`, `CORS_ALLOWED_ORIGINS`; ignore rules `.env`, `.env.*`, `!.env.example`, `uploads/`.
