@@ -37,8 +37,8 @@ Keep `findByIdForUpdate` **and** add the partial unique index in a Flyway migrat
 **Hidden side effect to watch:**
 Deadlock ordering! Always lock parent before child (`Job` -> `Proposal`, `Contract` -> `Milestone`). If Thread A locks `Proposal` then `Job`, while Thread B locks `Job` then `Proposal`, PostgreSQL aborts one with a deadlock error.
 
-**Bonus bug spotted in your repo (`PaymentService.withdraw`):**
-`withdraw()` reads all `ledger_entries` for a user and checks `amount <= available` with **no lock**! Two simultaneous `POST /api/payments/withdraw` calls with **different** `Idempotency-Key`s can both pass the check and double-spend. Fix: lock the user row (`SELECT ... FROM users WHERE id = ? FOR UPDATE`) or maintain a locked `wallet_balances` row inside the transaction.
+**Bonus bug spotted & fixed in your repo (`PaymentService.withdraw`, `T-004`):**
+`withdraw()` originally read all `ledger_entries` for a user and checked `amount <= available` with **no lock**, allowing two simultaneous `POST /api/payments/withdraw` calls with different `Idempotency-Key`s to double-spend. **Fixed:** `withdraw()` now locks the user row via `UserRepository.findByIdForUpdate` inside the transaction.
 
 ---
 
@@ -56,11 +56,10 @@ Deadlock ordering! Always lock parent before child (`Job` -> `Proposal`, `Contra
 - `verifyEscrowPayment` and `handleRazorpayWebhook` both lock the `Contract` row (`contractRepository.findByIdForUpdate`).
 
 **What can still break / subtle senior-level bugs in your code:**
-1. **Holding a DB lock during an external HTTP call:** In `verifyEscrowPayment()`, `contractRepository.findByIdForUpdate(contractId)` runs **before** `razorpayGateway.fetchPayment(paymentId)`! If Razorpay takes 4 seconds (or times out), you hold both a PostgreSQL row lock **and** a HikariCP connection for 4 seconds. In `application-prod.properties`, `maximum-pool-size=5` — 5 slow payment calls freeze the **entire app**!
-   - *Fix:* Validate order ownership & HMAC first, call `razorpayGateway.fetchPayment(...)` **outside** the `@Transactional` block, then open a tiny transaction that locks the contract, re-checks idempotency, inserts the ledger row, and marks escrow funded.
+1. **Holding a DB lock during an external HTTP call *(fixed in `T-106`)*:** In `verifyEscrowPayment()`, `contractRepository.findByIdForUpdate(contractId)` originally ran **before** `razorpayGateway.fetchPayment(paymentId)`! With `maximum-pool-size=5`, 5 slow payment calls could freeze the **entire app**. **Fixed:** runs with `TxType.NOT_SUPPORTED`, validates ownership/HMAC in a short read, calls `fetchPayment()` **outside** any DB lock/connection (with 5s/10s HTTP timeouts), then locks `Contract` only for the short ledger write.
 2. **Webhook retry storm on `UNIQUE` race:** If two webhooks race past `findByIdempotencyKey` (only possible if the row lock weren't held, or across unrelated keys), the loser gets `DataIntegrityViolationException`. Always decide whether duplicate means `200 OK` (yes for webhooks — otherwise Razorpay keeps retrying for 24h!).
 3. **Forged / replayed events & amount mismatch:** Already checked (`toPaise(contract.getTotalAmount()) != amountPaise` and currency check). Also store `event_id` (or `provider_reference`) if handling multiple event types (e.g., `payment.captured`, `refund.processed`).
-4. **Partial-release & fee bugs (`T-004`, `T-005`):** Idempotency protects *double execution*, not *wrong math*. Deduct the 10% fee on each milestone release (`PLATFORM_FEE` + net `MILESTONE_RELEASE`), and verify `resolveDispute(CANCELLED)` never refunds already-released money.
+4. **Partial-release & fee bugs *(fixed in `T-004`, `T-005`)*:** Idempotency protects *double execution*, not *wrong math*. `ContractService.recordMilestoneRelease()` now deducts the 10% `PLATFORM_FEE` on each release (reconciling `0.01` rounding drift on the final unpaid milestone) and credits net `MILESTONE_RELEASE`. `resolveDispute(CANCELLED)` computes refundable escrow strictly via `computeLedgerRefundable()` (`min(amountInEscrow, COMPLETED ESCROW_HOLD - MILESTONE_RELEASE - PLATFORM_FEE - REFUND)`), so released money and fees are never refunded even if a cached column goes stale.
 
 **Solutions compared:**
 
@@ -111,7 +110,7 @@ Deadlock ordering! Always lock parent before child (`Job` -> `Proposal`, `Contra
 **What breaks:**
 - **Memory & latency:** Loading 50,000 entity objects per withdrawal blows GC/heap and saturates DB bandwidth.
 - **Correctness / race:** Summing in Java without locking lets two withdrawals race and double-spend.
-- **Ledger design flaw in your repo:** `LedgerEntry` currently records `MILESTONE_RELEASE` as gross (until `T-004`), uses `contract_id NOT NULL` (so `withdraw()` awkwardly attaches a withdrawal to whichever contract happened to be first in `entries`!), and is single-entry rather than balanced double-entry.
+- **Ledger design limit still in your repo:** `LedgerEntry` now records net `MILESTONE_RELEASE` + `PLATFORM_FEE` (`T-004`), but still uses `contract_id NOT NULL` (so `withdraw()` awkwardly attaches a withdrawal to whichever contract happened to be first in `entries`!) and is single-entry rather than balanced double-entry.
 
 **Solutions compared:**
 
@@ -189,7 +188,7 @@ Replace the Java N+1 loop with **one SQL aggregation query** (or precomputed `fr
 > **Your turn:** A user uploads a profile picture (or later, a 50 MB milestone deliverable) on your Render Docker backend. Two days later Render redeploys, and someone uploads a renamed `.html` or `.exe` file pretending to be `image/png`. What happens?
 
 **Where in your code:**
-- `ProfileController.uploadProfilePicture()` writes bytes to `Paths.get("uploads", "profiles")` inside the container, checks `file.getSize() <= 2 MB`, and trusts `file.getContentType()` only.
+- `ProfileController.uploadProfilePicture()` writes bytes to `${app.file.upload-dir}/profiles` (externalized in `T-103`), checks `file.getSize() <= 2 MB`, validates PNG/JPEG/WebP **magic bytes**, and writes random UUID filenames. `UploadResourceConfig` + `GET /uploads/**` (`T-302`) serve local files. **Still ephemeral on Render!**
 
 **What breaks:**
 1. **Ephemeral disk:** Container restarts / redeploys wipe `uploads/profiles/`, breaking every user's avatar! Also multi-instance deployments only see files on the node that saved them.
@@ -235,7 +234,7 @@ Replace the Java N+1 loop with **one SQL aggregation query** (or precomputed `fr
 2. **No refresh token rotation:** `/refresh-token` returns the same refresh token forever until 7d expiry. Rotating it on every use lets you detect stolen-token reuse.
 3. **Plaintext refresh token in DB:** Store a **SHA-256 hash** of the refresh token in DB (just like a password/API key) so a read-only DB leak cannot hijack live sessions.
 4. **Access token revocation:** Shorten access token TTL (e.g. 15 min) so leaked JWTs or demoted users lose access quickly without hitting Redis on every request.
-5. **Email verification & password reset:** `/forgot-password` shouldn't reveal whether an email exists (always return the same `200` message — queued in `T-104`).
+5. **Email verification & password reset:** `/forgot-password` now returns the same `200` message whether an email exists or not (`T-104`). Note that `RegistrationRequest` enforces min `8` chars while `AuthService.resetPassword()` still enforces min `6` — align both to `8`+.
 
 ---
 
@@ -246,7 +245,7 @@ Replace the Java N+1 loop with **one SQL aggregation query** (or precomputed `fr
 **Where in your code:**
 - `application-prod.properties` defines `rate-limiting.*` properties — **but no filter/interceptor enforces them!**
 - `application-prod.properties` exposes Actuator `health`, `info`, `metrics`, with HikariCP `maximum-pool-size=5`.
-- `render.yaml` checks `healthCheckPath: /api/health` (mismatch: backend exposes `/actuator/health`!).
+- `render.yaml` health check path updated from `/api/health` → `/actuator/health` (`T-106`), with `repo`, `branch: master`, `rootDir`, and `RAZORPAY_*` keys aligned (Phase 4).
 - No caching layer yet.
 
 ### A. Caching (read-heavy vs correctness)
@@ -279,6 +278,24 @@ Replace the Java N+1 loop with **one SQL aggregation query** (or precomputed `fr
    - **Readiness** (`/actuator/health/readiness`): can it reach PostgreSQL? (Stop routing traffic while DB is down.)
    - Fix `render.yaml` `healthCheckPath` from `/api/health` -> `/actuator/health`.
    - Alert on symptoms (error rate spike, P95 latency, DB pool exhaustion, **any ledger mismatch > 0**) — not noisy CPU blips.
+
+---
+
+## Real Production Lessons Caught During Phases 0.5–4
+
+These came straight out of auditing, testing, and running this marketplace locally — worth memorizing for senior interviews:
+
+| # | Bug / Risk Found | Root Cause | Fix Applied | Senior Takeaway |
+|---|---|---|---|---|
+| 1 | **Bcrypt password hash leak risk in chat API & STOMP** | `ContractController.getMessages()` returned JPA entity `ContractMessage`, whose `sender` (`User`) had no `@JsonIgnore` on `password` and printed `password` in `toString()`. | Added `@JsonIgnore` on `User.password`, removed it from `toString()`, added `@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})` on `ContractMessage.sender`. Verified zero `password` field in live `GET /api/contracts/1/messages`. | **Never return JPA entities directly from controllers or WebSockets** — always map to response DTOs AND keep `@JsonIgnore` on sensitive fields as defense-in-depth. |
+| 2 | **3-way milestone rounding drift (`3 × 33.33`)** | Per-milestone `HALF_UP` fee rounding can drift by `0.01` vs the contract-level `platformFee`. | Reconcile `remainingFee` on the final unpaid milestone inside `ContractService.recordMilestoneRelease()`. | Money split math must guarantee `SUM(parts) == total` exactly — always reconcile the remainder on the last tranche. |
+| 3 | **Refund trusting a mutable cached column** | `resolveDispute(CANCELLED)` originally refunded `contract.amountInEscrow` directly. If a bug/partial release left that column stale, the platform could over-refund already-released money. | `computeLedgerRefundable()` caps refunds at `min(amountInEscrow, COMPLETED ESCROW_HOLD - MILESTONE_RELEASE - PLATFORM_FEE - REFUND)`. | Derive financial ceilings from the **append-only ledger**, not a single mutable status column. |
+| 4 | **Slow external HTTP inside DB row lock** | `verifyEscrowPayment()` held `SELECT ... FOR UPDATE` while calling Razorpay's API — risking HikariCP pool exhaustion (`maximum-pool-size=5`). | `@Transactional(NOT_SUPPORTED)` + two short `TransactionTemplate` blocks around `fetchPayment()` with 5s/10s timeouts. | **Never hold a DB lock or transaction open across a network call.** |
+| 5 | **Saved upload URLs returned `404`/`403`** | `ProfileController` saved files to disk and returned `/uploads/profiles/...`, but no `WebMvcConfigurer` mapped `/uploads/**` and `SecurityConfig` blocked it. | Added `UploadResourceConfig` + `GET /uploads/**` `permitAll()`, backed by magic-byte checks and random UUID filenames. | Saving a file isn't done until you test reading it back over HTTP with auth rules enabled (and move to S3/R2 before cloud deploys). |
+| 6 | **ClientDashboard N+1 proposal counts** | Replacing `Math.random()` with `proposalAPI.getProposalsForJob(job.id)` per job creates `1 + N` requests on load. | Acceptable for MVP (< 10 jobs per client); documented upgrade path is returning `proposalCount` in `GET /api/jobs/my-jobs` via one `GROUP BY` SQL query. | Fixing fake UI data first is right, **and** flagging the N+1 trade-off avoids surprises at scale. |
+| 7 | **Global duplicate-request `AbortController` broke React 18 StrictMode** | StrictMode double-mounts components in dev; cancelling identical in-flight `GET`s triggered false error banners on `200 OK` pages. | Removed global duplicate-request cancellation map from `axiosConfig.js`. | Never abort idempotent `GET`s blindly at the global client layer — cancel only inside the specific component/effect lifecycle (or let React Query dedupe). |
+| 8 | **Container `PORT` override quirk** | `FreelancingServiceApplication.main()` sets `server.port` from `PORT` env var (default `10000`), ignoring `SERVER_PORT=8080`. | Explicitly set `PORT: 8080` in `docker-compose.yml` alongside `BACKEND_PORT` host mapping. | Verify which env var actually wins at runtime (`/actuator/health`), not just what `application.properties` says. |
+| 9 | **GitHub Actions `secrets.*` in step `if:`** | GitHub silently skips/fails workflows using `secrets.*` directly inside job/step `if:` expressions (`Checks 0`). | Moved deploy hook secrets into step `env:` and checked `[ -n "$VAR" ]` in bash. | Always test CI triggers on a real PR — a silent `0 checks` is worse than a red build. |
 
 ---
 

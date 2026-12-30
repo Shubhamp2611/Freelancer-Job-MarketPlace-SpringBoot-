@@ -51,10 +51,10 @@ After EVERY task: update `docs/EXPLAINER.md`, run the relevant check, and commit
 ## Phase 3 — Frontend Alignment & Polish
 - [x] **T-301 Verify API contract alignment & fix known UI blockers.** Fix `MilestoneTracker.js` React Query v5 syntax, `authAPI.refreshToken` `Content-Type: text/plain`, `authAPI.logout` clearing `refreshToken`, remaining `ContractDetails.js` DTO field names (`description`, `clientName`/`freelancerName`), `testConnection.js` (`/actuator/health`), `$` vs `₹` currency consistency, and blocking `alert()` calls.
   Done when: zero mismatched endpoint paths, React Query crashes, or broken error reads remain in `src/`.
-- [ ] **T-302 Wire missing real UI features & end-to-end flow check.** Wire `stompClient.js` live contract chat into `ContractDetails.js`, replace mocked data in `AdminDashboard.js` with `adminAPI`, wire dispute raise/resolve + profile picture upload + `/reset-password`, remove hardcoded mock dashboard stats, and verify the full flow in the browser.
-  Done when: all flows work cleanly in the browser against the local backend with zero console errors.
+- [x] **T-302 Wire missing real UI features & end-to-end flow check.** Wire `stompClient.js` live contract chat into `ContractDetails.js`, replace mocked data in `AdminDashboard.js` with `adminAPI`, wire dispute raise/resolve + profile picture upload + `/reset-password`, remove hardcoded mock dashboard stats, and verify the full flow in the browser.
+  Done when: all flows work cleanly in the browser against the local backend with zero console errors. *(Verified live for `CLIENT`, `FREELANCER`, and `ADMIN` against rebuilt Docker backend.)*
 
-**REVIEW GATE 3 — end-to-end demo in the browser.**
+**REVIEW GATE 3 — end-to-end demo in the browser.** *(Verified live across all 3 roles.)*
 
 ## Phase 4 — Final Quality & Release Prep
 - [x] **T-401 Complete `docs/TESTING.md`.** Verify every row matches `spec/SPEC.md` Section 10; human fills actual test results.
