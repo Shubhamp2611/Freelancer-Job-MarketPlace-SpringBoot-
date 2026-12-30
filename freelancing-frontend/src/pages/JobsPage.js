@@ -152,7 +152,7 @@ const JobCard = ({ job, navigate, isClient, userRole }) => {
               color: '#6EE7B7', 
               fontSize: '1.25rem' 
             }}>
-              ${(job.budget || 0).toLocaleString()}
+              ₹{(job.budget || 0).toLocaleString()}
             </Typography>
             {job.budgetType && (
               <Typography sx={{ color: DARK.muted, fontSize: '0.7rem' }}>

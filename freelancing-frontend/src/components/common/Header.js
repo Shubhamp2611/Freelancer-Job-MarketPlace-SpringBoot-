@@ -175,7 +175,7 @@ const Header = () => {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [messagesCount] = useState(3); // This would come from API
+  const [messagesCount] = useState(0);
 
   // Get initials from user name
   const getInitials = (name) => {
@@ -226,7 +226,6 @@ const Header = () => {
       path: '/jobs', 
       icon: <WorkIcon />, 
       roles: ['FREELANCER'],
-      badge: '24',
       description: 'Browse available jobs'
     },
     { 
@@ -242,7 +241,6 @@ const Header = () => {
       path: '/my-proposals', 
       icon: <DescriptionIcon />, 
       roles: ['FREELANCER'],
-      badge: '3',
       description: 'Track your proposals'
     },
     { 

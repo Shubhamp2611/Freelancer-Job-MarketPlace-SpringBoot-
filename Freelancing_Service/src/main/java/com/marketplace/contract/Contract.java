@@ -268,7 +268,7 @@ public class Contract {
 	}
 
 	public void setFreelancerRating(Integer freelancerRating) {
-		if(clientRating != null && (clientRating < 1 || clientRating > 5)) {
+		if(freelancerRating != null && (freelancerRating < 1 || freelancerRating > 5)) {
 			throw new IllegalArgumentException("Rating must be between 1 and 5");
 		}
 		this.freelancerRating = freelancerRating;

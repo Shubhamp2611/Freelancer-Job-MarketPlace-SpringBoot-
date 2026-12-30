@@ -943,7 +943,7 @@ const FreelancerDashboard = () => {
                               color: '#6EE7B7', 
                               fontSize: '0.88rem' 
                             }}>
-                              ${p.bid}
+                              ₹{p.bid}
                             </Typography>
                           </Box>
                           

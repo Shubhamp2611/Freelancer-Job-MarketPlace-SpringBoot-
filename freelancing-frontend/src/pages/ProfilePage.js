@@ -876,7 +876,7 @@ const ProfilePage = () => {
                       <Grid item xs={6} sm={3}>
                         <StatsCard 
                           icon={<AttachMoney />}
-                          value={`$${user.totalEarnings || 0}`}
+                          value={`₹${user.totalEarnings || 0}`}
                           label="Total Earnings"
                           color="#FCD34D"
                         />

@@ -171,6 +171,7 @@ Browser (React 18 + Vite)
 - **`T-106` non-blocking Razorpay verification:** `verifyEscrowPayment()` runs with `TxType.NOT_SUPPORTED` and two short `TransactionTemplate` blocks so slow external HTTP calls never hold a PostgreSQL lock or HikariCP connection.
 - **`T-203` frontend testing decision:** Keep `npm run build` + live Chrome E2E verification instead of adding new Vitest/RTL dependencies (per `AGENTS.md` minimal-dependency rule; revisit if frontend logic grows).
 - **Phase 4 release prep (`T-401`–`T-404`):** Added root `README.md`, aligned `spec/SPEC.md` and `docs/TESTING.md` with actual verified results, removed stale `upgrade` branch from `.github/workflows/ci.yml`, and updated `Freelancing_Service/render.yaml` (`repo`, `branch: master`, `rootDir`, `RAZORPAY_*` keys).
+- **V2.0 bug fixes & polish (`T-501`–`T-503`):** Fixed `Contract.setFreelancerRating()` validating `clientRating` instead of `freelancerRating`, aligned `AuthService.resetPassword()` min length to `8` (matching `RegistrationRequest`), added standalone unit test `V2BugFixTest`, replaced remaining `$` → `₹` on `JobsPage`/`JobDetails`/`FreelancerDashboard`/`ProfilePage`, hid `Create Contract` behind `View Contract` once a contract exists, and removed hardcoded `'24'`, `'3'`, and `messagesCount = 3` from `Header.js`.
 - *(Append new architectural decisions here after each task.)*
 
 ## 5. Self-test interview questions
