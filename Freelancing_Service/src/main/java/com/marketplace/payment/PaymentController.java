@@ -49,6 +49,26 @@ public class PaymentController {
         ));
     }
 
+    @PostMapping("/escrow/milestones/{milestoneId}")
+    public ResponseEntity<Map<String, Object>> initiateMilestoneEscrow(@PathVariable Long milestoneId) {
+        Long clientId = securityUtil.getCurrentUserId();
+        return ResponseEntity.ok(paymentService.initiateMilestoneEscrowPayment(milestoneId, clientId));
+    }
+
+    @PostMapping("/escrow/milestones/{milestoneId}/verify")
+    public ResponseEntity<Map<String, Object>> verifyMilestoneEscrow(
+            @PathVariable Long milestoneId,
+            @RequestBody Map<String, String> payload) {
+        Long clientId = securityUtil.getCurrentUserId();
+        return ResponseEntity.ok(paymentService.verifyMilestoneEscrowPayment(
+                milestoneId,
+                clientId,
+                payload.get("razorpayOrderId"),
+                payload.get("razorpayPaymentId"),
+                payload.get("razorpaySignature")
+        ));
+    }
+
     @PostMapping("/webhook/razorpay")
     public ResponseEntity<Map<String, String>> razorpayWebhook(
             @RequestBody String rawPayload,

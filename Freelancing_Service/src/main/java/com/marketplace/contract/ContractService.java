@@ -209,6 +209,52 @@ public class ContractService {
         
         return convertToDTO(savedContract);
     }
+
+    // Fund escrow for a single milestone (called after verified payment)
+    public ContractResponseDTO fundMilestoneEscrow(Long milestoneId, Long clientId) {
+        Long contractId = milestoneRepository.findContractIdById(milestoneId)
+                .orElseThrow(() -> new RuntimeException("Milestone not found"));
+        Contract contract = contractRepository.findByIdForUpdate(contractId)
+                .orElseThrow(() -> new RuntimeException("Contract not found"));
+        Milestone milestone = milestoneRepository.findById(milestoneId)
+                .orElseThrow(() -> new RuntimeException("Milestone not found"));
+
+        if (!contract.getClient().getId().equals(clientId)) {
+            throw new AccessDeniedException("Only the client can fund milestone escrow");
+        }
+        if (contract.getStatus() != ContractStatus.ACTIVE) {
+            throw new RuntimeException("Cannot fund escrow for a non-active contract");
+        }
+        if (Boolean.TRUE.equals(milestone.getEscrowFunded())) {
+            throw new RuntimeException("Milestone escrow is already funded");
+        }
+        if (milestone.getStatus() == MilestoneStatus.CANCELLED
+                || milestone.getStatus() == MilestoneStatus.PAID
+                || milestone.getStatus() == MilestoneStatus.COMPLETED) {
+            throw new RuntimeException("Cannot fund escrow for milestone in status " + milestone.getStatus());
+        }
+
+        LedgerEntry holdEntry = ledgerRepository.findByIdempotencyKey("escrow-hold-m-" + milestoneId)
+                .orElseThrow(() -> new IllegalStateException("Milestone escrow cannot be funded without a verified payment"));
+        if (holdEntry.getStatus() != LedgerStatus.COMPLETED) {
+            throw new IllegalStateException("Milestone escrow payment is not completed");
+        }
+
+        milestone.setEscrowFunded(true);
+        milestone.setEscrowFundedAt(LocalDateTime.now());
+        if (milestone.getStatus() == MilestoneStatus.PENDING) {
+            milestone.setStatus(MilestoneStatus.IN_PROGRESS);
+        }
+        milestoneRepository.save(milestone);
+
+        BigDecimal currentEscrow = contract.getAmountInEscrow() != null ? contract.getAmountInEscrow() : BigDecimal.ZERO;
+        contract.setAmountInEscrow(currentEscrow.add(milestone.getAmount()));
+        Contract savedContract = contractRepository.save(contract);
+
+        createSystemMessage(savedContract, savedContract.getClient(),
+                "Milestone escrow funded: " + milestone.getTitle() + " (₹" + milestone.getAmount() + ")");
+        return convertToDTO(savedContract);
+    }
     
     // Submit milestone for review (freelancer action)
     public ContractResponseDTO submitMilestone(Long milestoneId, Long freelancerId, String deliverables) {
@@ -224,7 +270,7 @@ public class ContractService {
         if (contract.getStatus() != ContractStatus.ACTIVE) {
             throw new RuntimeException("Contract is not active");
         }
-        if (!Boolean.TRUE.equals(contract.getEscrowFunded())) {
+        if (!Boolean.TRUE.equals(milestone.getEscrowFunded()) && !Boolean.TRUE.equals(contract.getEscrowFunded())) {
             throw new RuntimeException("Escrow must be funded before submitting milestones");
         }
         
@@ -241,7 +287,7 @@ public class ContractService {
         
         // Create system message
         createSystemMessage(contract, contract.getFreelancer(), "Milestone submitted: " + milestone.getTitle() + 
-                              " ($" + milestone.getAmount() + ")");
+                              " (₹" + milestone.getAmount() + ")");
         
         return convertToDTO(contract);
     }
@@ -263,7 +309,7 @@ public class ContractService {
         if (contract.getStatus() != ContractStatus.ACTIVE) {
             throw new RuntimeException("Cannot approve milestones for a non-active contract");
         }
-        if (!Boolean.TRUE.equals(contract.getEscrowFunded())) {
+        if (!Boolean.TRUE.equals(milestone.getEscrowFunded()) && !Boolean.TRUE.equals(contract.getEscrowFunded())) {
             throw new RuntimeException("Escrow must be funded before approving milestones");
         }
         
@@ -285,7 +331,8 @@ public class ContractService {
         boolean isFinalUnpaidMilestone = milestoneRepository.findByContract(contract).stream()
                 .noneMatch(m -> !m.getId().equals(milestoneId)
                         && m.getStatus() != MilestoneStatus.PAID
-                        && m.getStatus() != MilestoneStatus.COMPLETED);
+                        && m.getStatus() != MilestoneStatus.COMPLETED
+                        && m.getStatus() != MilestoneStatus.CANCELLED);
         BigDecimal feeAmount = isFinalUnpaidMilestone
                 ? remainingFee.min(grossAmount)
                 : grossAmount.multiply(new BigDecimal("0.10")).setScale(2, RoundingMode.HALF_UP).min(remainingFee);
@@ -303,7 +350,7 @@ public class ContractService {
 
         // Create system message
         createSystemMessage(savedContract, savedContract.getClient(), "Milestone approved: " + milestone.getTitle() +
-                              " ($" + netAmount + " released to freelancer, $" + feeAmount + " platform fee)");
+                              " (₹" + netAmount + " released to freelancer, ₹" + feeAmount + " platform fee)");
         
         return convertToDTO(savedContract);
     }
@@ -380,10 +427,11 @@ public class ContractService {
             throw new RuntimeException("Rating must be between 1 and 5");
         }
         
-        // Check if all milestones are completed
+        // Check if all non-cancelled milestones are completed
         List<Milestone> milestones = milestoneRepository.findByContract(contract);
-        boolean allMilestonesCompleted = milestones.stream()
-                .allMatch(m -> m.getStatus() == MilestoneStatus.PAID || 
+        boolean allMilestonesCompleted = !milestones.isEmpty() && milestones.stream()
+                .filter(m -> m.getStatus() != MilestoneStatus.CANCELLED)
+                .allMatch(m -> m.getStatus() == MilestoneStatus.PAID ||
                               m.getStatus() == MilestoneStatus.COMPLETED);
         
         if (!allMilestonesCompleted) {
@@ -488,6 +536,63 @@ public class ContractService {
         return convertToDTO(saved);
     }
 
+    // Cancel a single milestone (CLIENT owner or ADMIN) with ledger-capped refund
+    public ContractResponseDTO cancelMilestone(Long milestoneId, Long userId, boolean isAdmin, String reason) {
+        Long contractId = milestoneRepository.findContractIdById(milestoneId)
+                .orElseThrow(() -> new RuntimeException("Milestone not found"));
+        Contract contract = contractRepository.findByIdForUpdate(contractId)
+                .orElseThrow(() -> new RuntimeException("Contract not found"));
+        Milestone milestone = milestoneRepository.findById(milestoneId)
+                .orElseThrow(() -> new RuntimeException("Milestone not found"));
+
+        if (!isAdmin && !contract.getClient().getId().equals(userId)) {
+            throw new AccessDeniedException("Only the contract client or admin can cancel a milestone");
+        }
+        if (contract.getStatus() != ContractStatus.ACTIVE && contract.getStatus() != ContractStatus.DISPUTED) {
+            throw new RuntimeException("Cannot cancel milestone on a non-active contract");
+        }
+        if (milestone.getStatus() != MilestoneStatus.PENDING && milestone.getStatus() != MilestoneStatus.IN_PROGRESS) {
+            throw new RuntimeException("Only PENDING or IN_PROGRESS milestones can be cancelled");
+        }
+
+        milestone.setStatus(MilestoneStatus.CANCELLED);
+        milestone.setCancelledAt(LocalDateTime.now());
+        milestone.setClientFeedback(reason);
+        milestoneRepository.save(milestone);
+
+        BigDecimal refundAmount = BigDecimal.ZERO;
+        boolean funded = Boolean.TRUE.equals(milestone.getEscrowFunded()) || Boolean.TRUE.equals(contract.getEscrowFunded());
+        if (funded) {
+            BigDecimal refundableCeiling = Boolean.TRUE.equals(milestone.getEscrowFunded())
+                    ? computeMilestoneLedgerRefundable(milestoneId)
+                    : computeLedgerRefundable(contractId);
+            BigDecimal currentEscrow = contract.getAmountInEscrow() != null ? contract.getAmountInEscrow() : BigDecimal.ZERO;
+            refundAmount = milestone.getAmount().min(currentEscrow).min(refundableCeiling).max(BigDecimal.ZERO);
+
+            String refundKey = "milestone-refund-" + milestoneId;
+            if (refundAmount.compareTo(BigDecimal.ZERO) > 0
+                    && ledgerRepository.findByIdempotencyKey(refundKey).isEmpty()) {
+                LedgerEntry refund = new LedgerEntry();
+                refund.setContract(contract);
+                refund.setMilestone(milestone);
+                refund.setUser(contract.getClient());
+                refund.setEntryType(LedgerEntryType.REFUND);
+                refund.setAmount(refundAmount);
+                refund.setIdempotencyKey(refundKey);
+                refund.setStatus(LedgerStatus.COMPLETED);
+                ledgerRepository.save(refund);
+            }
+            contract.setAmountInEscrow(currentEscrow.subtract(refundAmount).max(BigDecimal.ZERO));
+            contractRepository.save(contract);
+        }
+
+        User sender = isAdmin ? contract.getClient() : contract.getClient();
+        createSystemMessage(contract, sender,
+                "Milestone cancelled: " + milestone.getTitle() + " (₹" + refundAmount + " refunded)"
+                        + (reason != null && !reason.isBlank() ? " — " + reason : ""));
+        return convertToDTO(contract);
+    }
+
     // Resolve dispute (ADMIN only)
     public ContractResponseDTO resolveDispute(Long contractId, ContractStatus resolution, String notes) {
         Contract contract = contractRepository.findByIdForUpdate(contractId)
@@ -502,7 +607,7 @@ public class ContractService {
         if (resolution == ContractStatus.CANCELLED) {
             contract.setCancelledAt(LocalDateTime.now());
             contract.setCancellationReason(notes);
-            if (Boolean.TRUE.equals(contract.getEscrowFunded()) && contract.getAmountInEscrow() != null
+            if (contract.getAmountInEscrow() != null
                     && contract.getAmountInEscrow().compareTo(BigDecimal.ZERO) > 0) {
                 BigDecimal ledgerRefundable = computeLedgerRefundable(contractId);
                 BigDecimal refundAmount = contract.getAmountInEscrow().min(ledgerRefundable).max(BigDecimal.ZERO);
@@ -526,6 +631,17 @@ public class ContractService {
         Contract saved = contractRepository.save(contract);
         createSystemMessage(saved, saved.getClient(), "Dispute resolved by admin (" + resolution + "): " + (notes != null ? notes : ""));
         return convertToDTO(saved);
+    }
+
+    private BigDecimal computeMilestoneLedgerRefundable(Long milestoneId) {
+        List<LedgerEntry> completed = ledgerRepository.findByMilestoneIdOrderByCreatedAtAsc(milestoneId).stream()
+                .filter(e -> e.getStatus() == LedgerStatus.COMPLETED)
+                .toList();
+        BigDecimal held = sumLedgerType(completed, LedgerEntryType.ESCROW_HOLD);
+        BigDecimal released = sumLedgerType(completed, LedgerEntryType.MILESTONE_RELEASE);
+        BigDecimal fees = sumLedgerType(completed, LedgerEntryType.PLATFORM_FEE);
+        BigDecimal refunded = sumLedgerType(completed, LedgerEntryType.REFUND);
+        return held.subtract(released).subtract(fees).subtract(refunded).max(BigDecimal.ZERO);
     }
 
     private BigDecimal computeLedgerRefundable(Long contractId) {

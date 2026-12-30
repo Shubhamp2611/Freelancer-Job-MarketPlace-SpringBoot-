@@ -46,6 +46,12 @@ export const contractAPI = {
     axiosInstance.put(`/contracts/milestones/${milestoneId}/request-revision`, null, {
       params: { feedback }
     }),
+
+  // Cancel a PENDING or IN_PROGRESS milestone (CLIENT owner or ADMIN)
+  cancelMilestone: (milestoneId, reason) =>
+    axiosInstance.post(`/contracts/milestones/${milestoneId}/cancel`, null, {
+      params: { reason }
+    }),
   
   // Send message
   sendMessage: (contractId, message) =>

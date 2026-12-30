@@ -46,7 +46,14 @@ public class Milestone {
     
     @Column(nullable = false)
     private Integer sequence; // Order of milestones (1, 2, 3...)
-    
+
+    @Column(nullable = false)
+    private Boolean escrowFunded = false;
+
+    private LocalDateTime escrowFundedAt;
+
+    private LocalDateTime cancelledAt;
+
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
     
@@ -96,7 +103,16 @@ public class Milestone {
     
     public Integer getSequence() { return sequence; }
     public void setSequence(Integer sequence) { this.sequence = sequence; }
-    
+
+    public Boolean getEscrowFunded() { return escrowFunded; }
+    public void setEscrowFunded(Boolean escrowFunded) { this.escrowFunded = escrowFunded; }
+
+    public LocalDateTime getEscrowFundedAt() { return escrowFundedAt; }
+    public void setEscrowFundedAt(LocalDateTime escrowFundedAt) { this.escrowFundedAt = escrowFundedAt; }
+
+    public LocalDateTime getCancelledAt() { return cancelledAt; }
+    public void setCancelledAt(LocalDateTime cancelledAt) { this.cancelledAt = cancelledAt; }
+
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

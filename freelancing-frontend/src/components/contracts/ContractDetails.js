@@ -289,6 +289,7 @@ const ContractDetails = () => {
         <MilestoneTracker
           contractId={id}
           userRole={user.role}
+          contractEscrowFunded={contract.escrowFunded}
           onUpdated={fetchContractDetails}
         />
 

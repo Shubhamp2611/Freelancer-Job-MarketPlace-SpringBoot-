@@ -77,11 +77,11 @@ After EVERY task: update `docs/EXPLAINER.md`, run the relevant check, and commit
 **REVIEW GATE V2.0 — review PR, merge before starting `V5` migration.**
 
 ## V2.1 — Per-Milestone Escrow & Cancellation (`mode=migration` checkpoint)
-- [ ] **T-504 Flyway `V5__milestone_escrow_and_constraints.sql`.** Add `escrow_funded`, `escrow_funded_at`, `cancelled_at` to `milestones` and partial unique index `uq_one_accepted_per_job` on `proposals(job_id) WHERE status = 'ACCEPTED'`.
-- [ ] **T-505 Remove hidden side-effects in `Contract.java`.** Make `setEscrowFunded` and `setAmountPaidToFreelancer` pure setters; update balances explicitly under `findByIdForUpdate` in `ContractService`.
-- [ ] **T-506 Per-milestone Razorpay funding & `/verify` endpoints.** Add `/api/payments/escrow/milestones/{milestoneId}` and `/verify` (`TxType.NOT_SUPPORTED`); distinguish milestone vs contract orders in webhook handler.
-- [ ] **T-507 Per-milestone submit guard & cancellation.** Guard `submitMilestone` by `milestone.escrowFunded || contract.escrowFunded`; add `POST /api/contracts/milestones/{milestoneId}/cancel` with ledger-capped refund.
-- [ ] **T-508 Wire per-milestone UI.** Extend `razorpayCheckout.js` and `MilestoneTracker.js` with `Fund Milestone` and `Cancel` flows; cover with integration tests (partial fund, partial cancel, duplicate webhook, concurrent accept).
+- [x] **T-504 Flyway `V5__milestone_escrow_and_constraints.sql`.** Add `escrow_funded`, `escrow_funded_at`, `cancelled_at` to `milestones` and partial unique index `uq_one_accepted_per_job` on `proposals(job_id) WHERE status = 'ACCEPTED'`.
+- [x] **T-505 Remove hidden side-effects in `Contract.java`.** Make `setEscrowFunded` and `setAmountPaidToFreelancer` pure setters; update balances explicitly under `findByIdForUpdate` in `ContractService`.
+- [x] **T-506 Per-milestone Razorpay funding & `/verify` endpoints.** Add `/api/payments/escrow/milestones/{milestoneId}` and `/verify` (`TxType.NOT_SUPPORTED`); distinguish milestone vs contract orders in webhook handler.
+- [x] **T-507 Per-milestone submit guard & cancellation.** Guard `submitMilestone` by `milestone.escrowFunded || contract.escrowFunded`; add `POST /api/contracts/milestones/{milestoneId}/cancel` with ledger-capped refund.
+- [x] **T-508 Wire per-milestone UI.** Extend `razorpayCheckout.js` and `MilestoneTracker.js` with `Fund Milestone` and `Cancel` flows; cover with integration tests (partial fund, partial cancel, duplicate webhook, concurrent accept).
 
 **REVIEW GATE V2.1 — human executes a live Razorpay Test Mode single-milestone payment & cancellation.**
 

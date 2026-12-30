@@ -1,11 +1,6 @@
 import { paymentAPI } from '../api/paymentAPI';
 
-/**
- * Initiates a server-side Razorpay order, opens test/live Checkout, and
- * resolves ONLY after POST /api/payments/escrow/{id}/verify confirms funding.
- */
-export async function payEscrowWithRazorpay(contractId, description) {
-  const { data: order } = await paymentAPI.createEscrowPayment(contractId);
+function openRazorpayCheckout(order, description, verifyFn) {
   const key = order?.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID;
 
   if (!key) {
@@ -32,10 +27,10 @@ export async function payEscrowWithRazorpay(contractId, description) {
       currency: order.currency || 'INR',
       order_id: order.orderId,
       name: 'Freelancer Marketplace',
-      description: description || `Escrow for Contract #${contractId}`,
+      description,
       handler: async (response) => {
         try {
-          const { data: verification } = await paymentAPI.verifyEscrowPayment(contractId, {
+          const { data: verification } = await verifyFn({
             razorpayOrderId: response.razorpay_order_id,
             razorpayPaymentId: response.razorpay_payment_id,
             razorpaySignature: response.razorpay_signature,
@@ -60,4 +55,30 @@ export async function payEscrowWithRazorpay(contractId, description) {
 
     rzp.open();
   });
+}
+
+/**
+ * Initiates a server-side Razorpay order, opens test/live Checkout, and
+ * resolves ONLY after POST /api/payments/escrow/{id}/verify confirms funding.
+ */
+export async function payEscrowWithRazorpay(contractId, description) {
+  const { data: order } = await paymentAPI.createEscrowPayment(contractId);
+  return openRazorpayCheckout(
+    order,
+    description || `Escrow for Contract #${contractId}`,
+    (payload) => paymentAPI.verifyEscrowPayment(contractId, payload)
+  );
+}
+
+/**
+ * Funds a single milestone via Razorpay Checkout and resolves ONLY after
+ * POST /api/payments/escrow/milestones/{id}/verify confirms funding.
+ */
+export async function payMilestoneEscrowWithRazorpay(milestoneId, description) {
+  const { data: order } = await paymentAPI.createMilestoneEscrowPayment(milestoneId);
+  return openRazorpayCheckout(
+    order,
+    description || `Escrow for Milestone #${milestoneId}`,
+    (payload) => paymentAPI.verifyMilestoneEscrowPayment(milestoneId, payload)
+  );
 }

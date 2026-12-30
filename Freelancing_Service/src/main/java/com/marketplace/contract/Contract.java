@@ -296,10 +296,6 @@ public class Contract {
 
 	public void setEscrowFunded(Boolean escrowFunded) {
 		this.escrowFunded = escrowFunded;
-		if(escrowFunded) {
-			this.escrowFundedAt = LocalDateTime.now();
-			this.amountInEscrow = this.totalAmount;
-		}
 	}
 
 	public LocalDateTime getEscrowFundedAt() {
@@ -316,7 +312,6 @@ public class Contract {
 
 	public void setAmountPaidToFreelancer(BigDecimal amountPaidToFreelancer) {
 		this.amountPaidToFreelancer = amountPaidToFreelancer;
-		this.amountInEscrow = this.totalAmount.subtract(amountPaidToFreelancer);
 	}
 
 	public BigDecimal getAmountInEscrow() {
