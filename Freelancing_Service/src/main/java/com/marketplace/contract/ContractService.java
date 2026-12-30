@@ -203,9 +203,9 @@ public class ContractService {
         
         // Create system messages
         createSystemMessage(savedContract, savedContract.getClient(), "Escrow funded by client. Work can begin.");
-        createSystemMessage(savedContract, savedContract.getClient(), "Funds: $" + savedContract.getTotalAmount() + 
-                              " (Freelancer earnings: $" + savedContract.getFreelancerEarnings() + 
-                              ", Platform fee: $" + savedContract.getPlatformFee() + ")");
+        createSystemMessage(savedContract, savedContract.getClient(), "Funds: ₹" + savedContract.getTotalAmount() + 
+                              " (Freelancer earnings: ₹" + savedContract.getFreelancerEarnings() + 
+                              ", Platform fee: ₹" + savedContract.getPlatformFee() + ")");
         
         return convertToDTO(savedContract);
     }

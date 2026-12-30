@@ -428,7 +428,7 @@ const ForgotPassword = () => {
                     </Box>
 
                     <Typography sx={{ color: DARK.subtle, fontSize: '0.75rem', mb: 3, textAlign: 'center' }}>
-                      We'll send a secure link that expires in 1 hour
+                      We'll send a secure link that expires in 30 minutes
                     </Typography>
 
                     <Button
@@ -505,7 +505,7 @@ const ForgotPassword = () => {
                 fontSize: '0.7rem',
               }}
             >
-              For your security, password reset links expire after 1 hour.
+              For your security, password reset links expire after 30 minutes.
               Never share this link with anyone.
             </Typography>
           </Box>
