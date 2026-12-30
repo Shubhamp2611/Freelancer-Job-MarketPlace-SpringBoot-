@@ -15,7 +15,7 @@ After EVERY task: update `docs/EXPLAINER.md`, run the relevant check, and commit
 ## Phase 0.5: Money fixes (before Phase 1)
 - [x] **T-004 Deduct the platform fee on each milestone release.**
   Done when: a test shows a freelancer can't withdraw more than their earnings, and a `PLATFORM_FEE` entry is recorded.
-- [ ] **T-005 Check admin refunds after a partial release.**
+- [x] **T-005 Check admin refunds after a partial release.**
   Done when: a test shows released money is never refunded.
 - [ ] **T-006 Wire Razorpay test Checkout and `/verify` into the UI.**
   Done when: success shows only after the server confirms funding.

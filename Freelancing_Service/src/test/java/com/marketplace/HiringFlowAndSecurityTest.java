@@ -38,9 +38,15 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import com.marketplace.contract.Contract;
+import com.marketplace.contract.ContractRepository;
 import com.marketplace.payment.LedgerEntry;
 import com.marketplace.payment.LedgerEntryRepository;
 import com.marketplace.payment.LedgerEntryType;
+import com.marketplace.user.Role;
+import com.marketplace.user.User;
+import com.marketplace.user.UserRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:hiringflowdb;DB_CLOSE_DELAY=-1;NON_KEYWORDS=USER",
@@ -67,6 +73,15 @@ class HiringFlowAndSecurityTest {
 
     @Autowired
     private LedgerEntryRepository ledgerRepository;
+
+    @Autowired
+    private ContractRepository contractRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     @MockitoBean
     private RazorpayGateway razorpayGateway;
@@ -415,5 +430,186 @@ class HiringFlowAndSecurityTest {
 
         List<Integer> statuses = List.of(s1, s2).stream().sorted().toList();
         assertEquals(List.of(200, 400), statuses);
+    }
+
+    @Test
+    void adminDisputeRefundAfterPartialReleaseNeverRefundsReleasedMoney() throws Exception {
+        User admin = new User();
+        admin.setName("Admin");
+        admin.setEmail("admin-refund@test.com");
+        admin.setPassword(passwordEncoder.encode("password123"));
+        admin.setRole(Role.ADMIN);
+        userRepository.save(admin);
+
+        JsonNode adminJson = objectMapper.readTree(mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"admin-refund@test.com\",\"password\":\"password123\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        String adminToken = adminJson.has("accessToken") ? adminJson.get("accessToken").asText() : adminJson.get("token").asText();
+
+        String clientToken = registerAndGetToken("Refund Client", "refund-c@test.com", "CLIENT");
+        String freelancerToken = registerAndGetToken("Refund FL", "refund-fl@test.com", "FREELANCER");
+
+        // --- Case 1: Partial release (40 released, 60 remaining) with stale amountInEscrow = 100 ---
+        long job1 = objectMapper.readTree(mockMvc.perform(post("/api/jobs")
+                        .header("Authorization", "Bearer " + clientToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Partial Refund Job","description":"Cancel after M1 release","type":"FIXED_PRICE","budget":100.00,"estimatedDuration":10}
+                                """))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+        long prop1 = objectMapper.readTree(mockMvc.perform(post("/api/proposals")
+                        .header("Authorization", "Bearer " + freelancerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(String.format("{\"jobId\":%d,\"coverLetter\":\"Experienced backend engineer delivering this two-milestone project with full automated tests.\",\"proposedPrice\":100.00,\"estimatedDays\":10}", job1)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+        mockMvc.perform(put("/api/proposals/" + prop1 + "/accept").header("Authorization", "Bearer " + clientToken))
+                .andExpect(status().isOk());
+
+        long contract1 = objectMapper.readTree(mockMvc.perform(post("/api/contracts")
+                        .header("Authorization", "Bearer " + clientToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(String.format("""
+                                {
+                                  "proposalId":%d,"title":"Partial Contract","description":"40 + 60",
+                                  "startDate":"2026-12-29T10:00:00","dueDate":"2027-01-20T10:00:00","deadline":"2027-01-20T10:00:00",
+                                  "milestones":[
+                                    {"title":"M1","description":"First","amount":40.00,"dueDate":"2027-01-05T10:00:00","sequence":1},
+                                    {"title":"M2","description":"Second","amount":60.00,"dueDate":"2027-01-20T10:00:00","sequence":2}
+                                  ]
+                                }
+                                """, prop1)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+
+        when(razorpayGateway.createOrder(anyLong(), anyString(), anyString())).thenReturn("order_ref_" + contract1);
+        mockMvc.perform(post("/api/payments/escrow/" + contract1).header("Authorization", "Bearer " + clientToken))
+                .andExpect(status().isOk());
+        String wh1 = String.format(
+                "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_ref_%d\",\"order_id\":\"order_ref_%d\",\"amount\":10000,\"currency\":\"INR\",\"status\":\"captured\"}}}}",
+                contract1, contract1);
+        mockMvc.perform(post("/api/payments/webhook/razorpay")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Razorpay-Signature", hmacSha256(wh1, "test_webhook_secret_123"))
+                        .content(wh1))
+                .andExpect(status().isOk());
+
+        JsonNode ms1 = objectMapper.readTree(mockMvc.perform(get("/api/contracts/" + contract1 + "/milestones")
+                        .header("Authorization", "Bearer " + freelancerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        long m1Id = ms1.get(0).get("id").asLong();
+        long m2Id = ms1.get(1).get("id").asLong();
+
+        mockMvc.perform(put("/api/contracts/milestones/" + m1Id + "/submit")
+                        .header("Authorization", "Bearer " + freelancerToken).param("deliverables", "M1 done"))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/contracts/milestones/" + m1Id + "/approve")
+                        .header("Authorization", "Bearer " + clientToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.amountPaidToFreelancer").value(36.0))
+                .andExpect(jsonPath("$.amountInEscrow").value(60.0));
+
+        // Freelancer submits M2, then client raises dispute
+        mockMvc.perform(put("/api/contracts/milestones/" + m2Id + "/submit")
+                        .header("Authorization", "Bearer " + freelancerToken).param("deliverables", "M2 done"))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/contracts/" + contract1 + "/dispute")
+                        .header("Authorization", "Bearer " + clientToken).param("reason", "Incomplete M2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DISPUTED"));
+
+        // Approving M2 while DISPUTED must fail
+        mockMvc.perform(put("/api/contracts/milestones/" + m2Id + "/approve")
+                        .header("Authorization", "Bearer " + clientToken))
+                .andExpect(status().isBadRequest());
+
+        // Simulate stale/corrupted amountInEscrow=100.00; ledger cap must still limit refund to 60.00
+        Contract stale = contractRepository.findById(contract1).orElseThrow();
+        stale.setAmountInEscrow(new BigDecimal("100.00"));
+        contractRepository.save(stale);
+
+        mockMvc.perform(put("/api/admin/contracts/" + contract1 + "/resolve-dispute")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("resolution", "CANCELLED")
+                        .param("notes", "Refund unpaid M2 only"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.amountInEscrow").value(0.0));
+
+        List<LedgerEntry> refunds1 = ledgerRepository.findByContractIdOrderByCreatedAtAsc(contract1).stream()
+                .filter(e -> e.getEntryType() == LedgerEntryType.REFUND).toList();
+        assertEquals(1, refunds1.size());
+        assertEquals(0, refunds1.get(0).getAmount().compareTo(new BigDecimal("60.00")));
+
+        // Released net earnings (36.00) remain intact and withdrawable; 36.01 fails
+        mockMvc.perform(post("/api/payments/withdraw")
+                        .header("Authorization", "Bearer " + freelancerToken)
+                        .header("Idempotency-Key", "ref-over-" + contract1)
+                        .param("amount", "36.01"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/payments/withdraw")
+                        .header("Authorization", "Bearer " + freelancerToken)
+                        .header("Idempotency-Key", "ref-ok-" + contract1)
+                        .param("amount", "36.00"))
+                .andExpect(status().isOk());
+
+        // --- Case 2: All milestones released (100% paid) -> no REFUND written even with stale escrow ---
+        long job2 = objectMapper.readTree(mockMvc.perform(post("/api/jobs")
+                        .header("Authorization", "Bearer " + clientToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Full Paid Dispute Job","description":"Dispute after full release","type":"FIXED_PRICE","budget":50.00,"estimatedDuration":5}
+                                """))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+        long prop2 = objectMapper.readTree(mockMvc.perform(post("/api/proposals")
+                        .header("Authorization", "Bearer " + freelancerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(String.format("{\"jobId\":%d,\"coverLetter\":\"Experienced backend engineer delivering this single-milestone project with full automated tests.\",\"proposedPrice\":50.00,\"estimatedDays\":5}", job2)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+        mockMvc.perform(put("/api/proposals/" + prop2 + "/accept").header("Authorization", "Bearer " + clientToken))
+                .andExpect(status().isOk());
+        long contract2 = objectMapper.readTree(mockMvc.perform(post("/api/contracts")
+                        .header("Authorization", "Bearer " + clientToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(String.format("{\"proposalId\":%d,\"title\":\"Full Paid Contract\",\"description\":\"Single\",\"startDate\":\"2026-12-29T10:00:00\",\"dueDate\":\"2027-01-10T10:00:00\",\"deadline\":\"2027-01-10T10:00:00\"}", prop2)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+        when(razorpayGateway.createOrder(anyLong(), anyString(), anyString())).thenReturn("order_ref2_" + contract2);
+        mockMvc.perform(post("/api/payments/escrow/" + contract2).header("Authorization", "Bearer " + clientToken))
+                .andExpect(status().isOk());
+        String wh2 = String.format(
+                "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_ref2_%d\",\"order_id\":\"order_ref2_%d\",\"amount\":5000,\"currency\":\"INR\",\"status\":\"captured\"}}}}",
+                contract2, contract2);
+        mockMvc.perform(post("/api/payments/webhook/razorpay")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Razorpay-Signature", hmacSha256(wh2, "test_webhook_secret_123"))
+                        .content(wh2))
+                .andExpect(status().isOk());
+        long onlyMs = objectMapper.readTree(mockMvc.perform(get("/api/contracts/" + contract2 + "/milestones")
+                        .header("Authorization", "Bearer " + freelancerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get(0).get("id").asLong();
+        mockMvc.perform(put("/api/contracts/milestones/" + onlyMs + "/submit")
+                        .header("Authorization", "Bearer " + freelancerToken).param("deliverables", "Done"))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/contracts/milestones/" + onlyMs + "/approve")
+                        .header("Authorization", "Bearer " + clientToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/contracts/" + contract2 + "/dispute")
+                        .header("Authorization", "Bearer " + clientToken).param("reason", "Late dispute"))
+                .andExpect(status().isOk());
+
+        Contract stale2 = contractRepository.findById(contract2).orElseThrow();
+        stale2.setAmountInEscrow(new BigDecimal("50.00"));
+        contractRepository.save(stale2);
+
+        mockMvc.perform(put("/api/admin/contracts/" + contract2 + "/resolve-dispute")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("resolution", "CANCELLED")
+                        .param("notes", "Nothing left to refund"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.amountInEscrow").value(0.0));
+
+        List<LedgerEntry> refunds2 = ledgerRepository.findByContractIdOrderByCreatedAtAsc(contract2).stream()
+                .filter(e -> e.getEntryType() == LedgerEntryType.REFUND).toList();
+        assertEquals(0, refunds2.size());
     }
 }
