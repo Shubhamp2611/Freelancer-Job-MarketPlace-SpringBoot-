@@ -11,7 +11,9 @@ import com.marketplace.user.Role;
 import com.marketplace.user.User;
 import com.marketplace.user.UserRepository;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import org.springframework.mock.web.MockMultipartFile;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -174,5 +176,40 @@ class SecurityAndEndpointsTest {
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/proposals/status/PENDING").header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void phase1HardeningRejectsSpoofedImageShortPasswordAndDoesNotEnumerateForgotPassword() throws Exception {
+        // Short password rejected by @Size(min = 8)
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Short\",\"email\":\"shortpw@test.com\",\"password\":\"12345\",\"role\":\"CLIENT\"}"))
+                .andExpect(status().isBadRequest());
+
+        // Role USER / missing role rejected on registration
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"NoRole\",\"email\":\"norole@test.com\",\"password\":\"password123\"}"))
+                .andExpect(status().isBadRequest());
+
+        // Forgot password does not reveal whether an email exists
+        mockMvc.perform(post("/api/auth/forgot-password")
+                        .param("email", "does-not-exist@test.com"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Password reset instructions sent if account exists"));
+
+        // Spoofed PNG upload (HTML bytes labeled image/png) rejected
+        String body = "{\"name\":\"Upload Client\",\"email\":\"uploadc@test.com\",\"password\":\"password123\",\"role\":\"CLIENT\"}";
+        JsonNode json = objectMapper.readTree(mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        String token = json.has("accessToken") ? json.get("accessToken").asText() : json.get("token").asText();
+
+        MockMultipartFile spoofed = new MockMultipartFile(
+                "file", "evil.png", "image/png", "<script>alert(1)</script>".getBytes());
+        mockMvc.perform(multipart("/api/profile/picture")
+                        .file(spoofed)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isBadRequest());
     }
 }

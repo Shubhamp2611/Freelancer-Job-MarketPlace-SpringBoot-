@@ -31,6 +31,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -81,6 +82,9 @@ class RazorpayEscrowSecurityTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     @MockitoBean
     private RazorpayGateway razorpayGateway;
@@ -270,7 +274,7 @@ class RazorpayEscrowSecurityTest {
     void missingRazorpayKeysFailClosedOutsideDev() {
         PaymentService nonDevService = new PaymentService(
                 ledgerRepository, contractRepository, contractService, userRepository, razorpayGateway,
-                objectMapper, new MockEnvironment(), "", "", "", "INR");
+                objectMapper, new MockEnvironment(), transactionTemplate, "", "", "", "INR");
         assertThrows(IllegalStateException.class, () -> nonDevService.initiateEscrowPayment(1L, 1L));
         assertThrows(IllegalStateException.class, () -> nonDevService.verifyEscrowPayment(1L, 1L, "o", "p", "s"));
         assertThrows(IllegalStateException.class, () -> nonDevService.handleRazorpayWebhook("{}", "sig"));

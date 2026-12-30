@@ -45,9 +45,12 @@ public class AuthService {
             throw new RuntimeException("Email already registered");
         }
 
-        Role requestedRole = request.getRole() != null ? request.getRole() : Role.USER;
+        Role requestedRole = request.getRole();
         if (requestedRole == Role.ADMIN) {
             throw new RuntimeException("Cannot self-register as ADMIN");
+        }
+        if (requestedRole != Role.CLIENT && requestedRole != Role.FREELANCER) {
+            throw new RuntimeException("Role must be CLIENT or FREELANCER");
         }
 
         User user = new User();
@@ -110,14 +113,16 @@ public class AuthService {
     }
 
     public String createPasswordResetToken(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-        PasswordResetToken resetToken = new PasswordResetToken();
-        resetToken.setUser(user);
-        resetToken.setToken(UUID.randomUUID().toString());
-        resetToken.setExpiryDate(Instant.now().plusMillis(30 * 60 * 1000L)); // 30 minutes
-        passwordResetTokenRepository.save(resetToken);
-        return resetToken.getToken();
+        return userRepository.findByEmail(email)
+                .map(user -> {
+                    PasswordResetToken resetToken = new PasswordResetToken();
+                    resetToken.setUser(user);
+                    resetToken.setToken(UUID.randomUUID().toString());
+                    resetToken.setExpiryDate(Instant.now().plusMillis(30 * 60 * 1000L)); // 30 minutes
+                    passwordResetTokenRepository.save(resetToken);
+                    return resetToken.getToken();
+                })
+                .orElse(null); // Avoid revealing whether the account exists
     }
 
     public void resetPassword(String token, String newPassword) {

@@ -204,7 +204,9 @@ class PostgresIntegrationTest {
                         .param("email", "pg-client@test.com"))
                 .andExpect(status().isOk());
 
-        MockMultipartFile pic = new MockMultipartFile("file", "avatar.png", "image/png", new byte[]{1, 2, 3, 4});
+        MockMultipartFile pic = new MockMultipartFile(
+                "file", "avatar.png", "image/png",
+                new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A});
         mockMvc.perform(multipart("/api/profile/picture")
                         .file(pic)
                         .header("Authorization", "Bearer " + clientToken))

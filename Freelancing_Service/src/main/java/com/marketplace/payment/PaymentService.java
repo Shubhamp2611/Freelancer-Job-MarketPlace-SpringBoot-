@@ -1,6 +1,7 @@
 package com.marketplace.payment;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Arrays;
@@ -15,6 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -39,6 +41,7 @@ public class PaymentService {
     private final RazorpayGateway razorpayGateway;
     private final ObjectMapper objectMapper;
     private final Environment environment;
+    private final TransactionTemplate transactionTemplate;
     private final String keyId;
     private final String keySecret;
     private final String webhookSecret;
@@ -51,6 +54,7 @@ public class PaymentService {
                           RazorpayGateway razorpayGateway,
                           ObjectMapper objectMapper,
                           Environment environment,
+                          TransactionTemplate transactionTemplate,
                           @Value("${razorpay.key-id:}") String keyId,
                           @Value("${razorpay.key-secret:}") String keySecret,
                           @Value("${razorpay.webhook-secret:}") String webhookSecret,
@@ -62,6 +66,7 @@ public class PaymentService {
         this.razorpayGateway = razorpayGateway;
         this.objectMapper = objectMapper;
         this.environment = environment;
+        this.transactionTemplate = transactionTemplate;
         this.keyId = keyId;
         this.keySecret = keySecret;
         this.webhookSecret = webhookSecret;
@@ -113,38 +118,48 @@ public class PaymentService {
         );
     }
 
+    @Transactional(Transactional.TxType.NOT_SUPPORTED)
     public Map<String, Object> verifyEscrowPayment(Long contractId, Long clientId,
                                                     String orderId, String paymentId, String signature) {
         if (keyId == null || keyId.isBlank() || keySecret == null || keySecret.isBlank()) {
             throw new IllegalStateException("Razorpay keys are not configured");
         }
-        Contract contract = contractRepository.findByIdForUpdate(contractId)
-                .orElseThrow(() -> new RuntimeException("Contract not found"));
-        if (!contract.getClient().getId().equals(clientId)) {
-            throw new AccessDeniedException("Only the contract client can verify escrow payment");
-        }
 
-        LedgerEntry pendingOrder = ledgerRepository.findByProviderReference(orderId)
-                .orElseThrow(() -> new AccessDeniedException("Unknown Razorpay order"));
-        if (!pendingOrder.getContract().getId().equals(contractId)) {
-            throw new AccessDeniedException("Order does not belong to this contract");
-        }
+        // Validate ownership and HMAC signature in a short read before calling Razorpay over HTTP
+        long expectedAmountPaise = transactionTemplate.execute(status -> {
+            Contract contract = contractRepository.findById(contractId)
+                    .orElseThrow(() -> new RuntimeException("Contract not found"));
+            if (!contract.getClient().getId().equals(clientId)) {
+                throw new AccessDeniedException("Only the contract client can verify escrow payment");
+            }
+            LedgerEntry pendingOrder = ledgerRepository.findByProviderReference(orderId)
+                    .orElseThrow(() -> new AccessDeniedException("Unknown Razorpay order"));
+            if (!pendingOrder.getContract().getId().equals(contractId)) {
+                throw new AccessDeniedException("Order does not belong to this contract");
+            }
+            if (signature == null || !verifyHmacSha256(orderId + "|" + paymentId, signature, keySecret)) {
+                throw new AccessDeniedException("Invalid Razorpay payment signature");
+            }
+            return toPaise(contract.getTotalAmount());
+        });
 
-        if (signature == null || !verifyHmacSha256(orderId + "|" + paymentId, signature, keySecret)) {
-            throw new AccessDeniedException("Invalid Razorpay payment signature");
-        }
-
+        // External HTTP call happens outside any DB lock or HikariCP connection
         RazorpayGateway.RazorpayPayment payment = razorpayGateway.fetchPayment(paymentId);
         if (!"captured".equalsIgnoreCase(payment.status())) {
             throw new RuntimeException("Payment is not captured");
         }
         if (!orderId.equals(payment.orderId())
-                || toPaise(contract.getTotalAmount()) != payment.amountPaise()
+                || expectedAmountPaise != payment.amountPaise()
                 || !currency.equalsIgnoreCase(payment.currency())) {
             throw new IllegalArgumentException("Razorpay payment details do not match contract order");
         }
 
-        completeEscrowFunding(contract, paymentId);
+        // Lock contract only for the short idempotent ledger + state update
+        transactionTemplate.executeWithoutResult(status -> {
+            Contract contract = contractRepository.findByIdForUpdate(contractId)
+                    .orElseThrow(() -> new RuntimeException("Contract not found"));
+            completeEscrowFunding(contract, paymentId);
+        });
         return Map.of("contractId", contractId, "escrowFunded", true, "paymentId", paymentId);
     }
 
@@ -200,12 +215,10 @@ public class PaymentService {
     }
 
     public void recordMilestoneRelease(Contract contract, Milestone milestone) {
-        String releaseKey = "milestone-release-" + milestone.getId();
-        if (ledgerRepository.findByIdempotencyKey(releaseKey).isPresent()) {
-            return;
-        }
-        recordEntry(contract, milestone, contract.getFreelancer(), LedgerEntryType.MILESTONE_RELEASE,
-                milestone.getAmount(), releaseKey, null, LedgerStatus.COMPLETED);
+        BigDecimal grossAmount = milestone.getAmount();
+        BigDecimal feeAmount = grossAmount.multiply(new BigDecimal("0.10")).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal netAmount = grossAmount.subtract(feeAmount);
+        contractService.recordMilestoneRelease(contract, milestone, netAmount, feeAmount);
     }
 
     public List<LedgerEntry> getHistory(Long userId) {

@@ -1,11 +1,13 @@
 package com.marketplace.payment;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -23,8 +25,12 @@ public class HttpRazorpayGateway implements RazorpayGateway {
             @Value("${razorpay.key-secret:}") String keySecret) {
         this.keyId = keyId;
         this.keySecret = keySecret;
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(5));
+        factory.setReadTimeout(Duration.ofSeconds(10));
         this.restClient = RestClient.builder()
                 .baseUrl("https://api.razorpay.com/v1")
+                .requestFactory(factory)
                 .build();
     }
 
