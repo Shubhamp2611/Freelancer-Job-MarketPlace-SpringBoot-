@@ -20,51 +20,56 @@ import {
   HourglassEmpty,
   Task,
 } from '@mui/icons-material';
-import { useMutation,useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { contractAPI } from '../../api/contractAPI';
 import LoadingSpinner from '../common/LoadingSpinner';
 
-const MilestoneTracker = ({ contractId, userRole }) => {
-  const [feedback, setFeedback] = React.useState('');
-  
-  const { data: milestones, isLoading, error, refetch } = useQuery(
-    ['milestones', contractId],
-    () => contractAPI.getMilestones(contractId),
-    { enabled: !!contractId }
-  );
+const MilestoneTracker = ({ contractId, userRole, onUpdated }) => {
+  const [inputs, setInputs] = React.useState({});
+  const [actionError, setActionError] = React.useState('');
+  const [actionSuccess, setActionSuccess] = React.useState('');
 
-  const submitMilestoneMutation = useMutation(
-    ({ milestoneId, deliverables }) =>
+  const { data: milestones, isLoading, error, refetch } = useQuery({
+    queryKey: ['milestones', contractId],
+    queryFn: () => contractAPI.getMilestones(contractId),
+    enabled: !!contractId,
+  });
+
+  const handleSuccess = (msg) => {
+    setActionError('');
+    setActionSuccess(msg);
+    refetch();
+    if (onUpdated) onUpdated();
+  };
+
+  const handleError = (err, fallback) => {
+    setActionSuccess('');
+    setActionError(err.response?.data?.message || err.message || fallback);
+  };
+
+  const submitMilestoneMutation = useMutation({
+    mutationFn: ({ milestoneId, deliverables }) =>
       contractAPI.submitMilestone(milestoneId, deliverables),
-    {
-      onSuccess: () => {
-        refetch();
-        alert('Milestone submitted successfully!');
-      },
-    }
-  );
+    onSuccess: () => handleSuccess('Milestone submitted for review.'),
+    onError: (err) => handleError(err, 'Failed to submit milestone'),
+  });
 
-  const approveMilestoneMutation = useMutation(
-    ({ milestoneId, feedback }) =>
+  const approveMilestoneMutation = useMutation({
+    mutationFn: ({ milestoneId, feedback }) =>
       contractAPI.approveMilestone(milestoneId, feedback),
-    {
-      onSuccess: () => {
-        refetch();
-        alert('Milestone approved!');
-      },
-    }
-  );
+    onSuccess: () => handleSuccess('Milestone approved and net earnings released.'),
+    onError: (err) => handleError(err, 'Failed to approve milestone'),
+  });
 
-  const requestRevisionMutation = useMutation(
-    ({ milestoneId, feedback }) =>
+  const requestRevisionMutation = useMutation({
+    mutationFn: ({ milestoneId, feedback }) =>
       contractAPI.requestRevision(milestoneId, feedback),
-    {
-      onSuccess: () => {
-        refetch();
-        alert('Revision requested!');
-      },
-    }
-  );
+    onSuccess: () => handleSuccess('Revision requested.'),
+    onError: (err) => handleError(err, 'Failed to request revision'),
+  });
+
+  const setRowInput = (id, value) =>
+    setInputs((prev) => ({ ...prev, [id]: value }));
 
   const getStepIcon = (status) => {
     switch (status) {
@@ -101,111 +106,110 @@ const MilestoneTracker = ({ contractId, userRole }) => {
   };
 
   if (isLoading) return <LoadingSpinner message="Loading milestones..." />;
-  if (error) return <Alert severity="error">Error loading milestones</Alert>;
+  if (error) return <Alert severity="error" sx={{ mb: 3 }}>Error loading milestones</Alert>;
+
+  const rows = Array.isArray(milestones?.data) ? milestones.data : [];
+  const busy =
+    submitMilestoneMutation.isPending ||
+    approveMilestoneMutation.isPending ||
+    requestRevisionMutation.isPending;
 
   return (
     <Paper elevation={2} sx={{ p: 3, mb: 3 }}>
       <Typography variant="h6" gutterBottom>
         Milestones
       </Typography>
-      
-      <Stepper orientation="vertical">
-        {milestones?.data?.map((milestone) => (
-          <Step key={milestone.id} active={true}>
-            <StepLabel StepIconComponent={() => getStepIcon(milestone.status)}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Typography variant="subtitle1">{milestone.title}</Typography>
-                <Chip
-                  label={milestone.status}
-                  size="small"
-                  color={getStatusColor(milestone.status)}
-                />
-                <Chip
-                  label={`$${milestone.amount}`}
-                  size="small"
-                  variant="outlined"
-                />
-              </Box>
-            </StepLabel>
-            
-            <StepContent>
-              <Typography variant="body2" paragraph>
-                {milestone.description}
-              </Typography>
-              
-              {milestone.deliverables && (
-                <Typography variant="body2" color="textSecondary">
-                  <strong>Deliverables:</strong> {milestone.deliverables}
-                </Typography>
-              )}
-              
-              {milestone.clientFeedback && (
-                <Alert severity="info" sx={{ mt: 1 }}>
-                  <strong>Client Feedback:</strong> {milestone.clientFeedback}
-                </Alert>
-              )}
-              
-              {/* Action Buttons */}
-              <Box sx={{ mt: 2, display: 'flex', gap: 1 }}>
-                {userRole === 'FREELANCER' && (
-                  <>
-                    {milestone.status === 'IN_PROGRESS' && (
-                      <Button
-                        variant="contained"
-                        size="small"
-                        onClick={() => {
-                          const deliverables = prompt('Enter deliverables:');
-                          if (deliverables) {
-                            submitMilestoneMutation.mutate({
-                              milestoneId: milestone.id,
-                              deliverables,
-                            });
-                          }
-                        }}
-                      >
-                        Submit for Review
-                      </Button>
-                    )}
-                    
-                    {milestone.status === 'REVISION_REQUESTED' && (
-                      <Button
-                        variant="outlined"
-                        size="small"
-                        onClick={() => {
-                          const deliverables = prompt('Enter revised deliverables:');
-                          if (deliverables) {
-                            submitMilestoneMutation.mutate({
-                              milestoneId: milestone.id,
-                              deliverables,
-                            });
-                          }
-                        }}
-                      >
-                        Submit Revision
-                      </Button>
-                    )}
-                  </>
-                )}
-                
-                {userRole === 'CLIENT' && (
-                  <>
-                    {milestone.status === 'SUBMITTED' && (
+
+      {actionError && <Alert severity="error" sx={{ mb: 2 }}>{actionError}</Alert>}
+      {actionSuccess && <Alert severity="success" sx={{ mb: 2 }}>{actionSuccess}</Alert>}
+
+      {rows.length === 0 ? (
+        <Alert severity="info">No milestones found for this contract yet.</Alert>
+      ) : (
+        <Stepper orientation="vertical">
+          {rows.map((milestone) => {
+            const value = inputs[milestone.id] || '';
+            return (
+              <Step key={milestone.id} active={true}>
+                <StepLabel StepIconComponent={() => getStepIcon(milestone.status)}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                    <Typography variant="subtitle1">{milestone.title}</Typography>
+                    <Chip
+                      label={milestone.status}
+                      size="small"
+                      color={getStatusColor(milestone.status)}
+                    />
+                    <Chip
+                      label={`₹${milestone.amount}`}
+                      size="small"
+                      variant="outlined"
+                    />
+                  </Box>
+                </StepLabel>
+
+                <StepContent>
+                  <Typography variant="body2" paragraph>
+                    {milestone.description}
+                  </Typography>
+
+                  {milestone.deliverables && (
+                    <Typography variant="body2" color="text.secondary">
+                      <strong>Deliverables:</strong> {milestone.deliverables}
+                    </Typography>
+                  )}
+
+                  {milestone.clientFeedback && (
+                    <Alert severity="info" sx={{ mt: 1 }}>
+                      <strong>Client Feedback:</strong> {milestone.clientFeedback}
+                    </Alert>
+                  )}
+
+                  <Box sx={{ mt: 2, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                    {userRole === 'FREELANCER' &&
+                      (milestone.status === 'IN_PROGRESS' ||
+                        milestone.status === 'REVISION_REQUESTED') && (
+                        <>
+                          <TextField
+                            size="small"
+                            placeholder="Deliverable link or notes"
+                            value={value}
+                            onChange={(e) => setRowInput(milestone.id, e.target.value)}
+                            sx={{ flexGrow: 1, minWidth: 220 }}
+                          />
+                          <Button
+                            variant={milestone.status === 'IN_PROGRESS' ? 'contained' : 'outlined'}
+                            size="small"
+                            disabled={busy || !value.trim()}
+                            onClick={() =>
+                              submitMilestoneMutation.mutate({
+                                milestoneId: milestone.id,
+                                deliverables: value.trim(),
+                              })
+                            }
+                          >
+                            {milestone.status === 'IN_PROGRESS' ? 'Submit for Review' : 'Submit Revision'}
+                          </Button>
+                        </>
+                      )}
+
+                    {userRole === 'CLIENT' && milestone.status === 'SUBMITTED' && (
                       <>
                         <TextField
                           size="small"
-                          placeholder="Feedback (optional)"
-                          value={feedback}
-                          onChange={(e) => setFeedback(e.target.value)}
-                          sx={{ flexGrow: 1 }}
+                          placeholder="Feedback (required for revision)"
+                          value={value}
+                          onChange={(e) => setRowInput(milestone.id, e.target.value)}
+                          sx={{ flexGrow: 1, minWidth: 220 }}
                         />
                         <Button
                           variant="contained"
                           color="success"
                           size="small"
+                          disabled={busy}
                           onClick={() =>
                             approveMilestoneMutation.mutate({
                               milestoneId: milestone.id,
-                              feedback,
+                              feedback: value.trim(),
                             })
                           }
                         >
@@ -215,31 +219,29 @@ const MilestoneTracker = ({ contractId, userRole }) => {
                           variant="outlined"
                           color="error"
                           size="small"
-                          onClick={() => {
-                            const revisionFeedback = prompt('Enter revision feedback:');
-                            if (revisionFeedback) {
-                              requestRevisionMutation.mutate({
-                                milestoneId: milestone.id,
-                                feedback: revisionFeedback,
-                              });
-                            }
-                          }}
+                          disabled={busy || !value.trim()}
+                          onClick={() =>
+                            requestRevisionMutation.mutate({
+                              milestoneId: milestone.id,
+                              feedback: value.trim(),
+                            })
+                          }
                         >
                           Request Revision
                         </Button>
                       </>
                     )}
-                  </>
-                )}
-              </Box>
-              
-              <Typography variant="caption" display="block" sx={{ mt: 1 }}>
-                Due: {new Date(milestone.dueDate).toLocaleDateString()}
-              </Typography>
-            </StepContent>
-          </Step>
-        ))}
-      </Stepper>
+                  </Box>
+
+                  <Typography variant="caption" display="block" sx={{ mt: 1 }}>
+                    Due: {milestone.dueDate ? new Date(milestone.dueDate).toLocaleDateString() : '—'}
+                  </Typography>
+                </StepContent>
+              </Step>
+            );
+          })}
+        </Stepper>
+      )}
     </Paper>
   );
 };

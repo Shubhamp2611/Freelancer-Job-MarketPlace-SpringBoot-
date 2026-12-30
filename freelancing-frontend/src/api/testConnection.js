@@ -7,9 +7,10 @@ import axiosInstance from './axiosConfig';
 export const testBackendConnection = async () => {
   const tests = [];
   
-  // Test 1: Health endpoint
+  // Test 1: Actuator health endpoint (outside /api)
   try {
-    const health = await axiosInstance.get('/health');
+    const origin = (axiosInstance.defaults.baseURL || '').replace(/\/api\/?$/, '');
+    const health = await axiosInstance.get(`${origin}/actuator/health`);
     tests.push({ 
       name: 'Health Check', 
       status: '✅', 

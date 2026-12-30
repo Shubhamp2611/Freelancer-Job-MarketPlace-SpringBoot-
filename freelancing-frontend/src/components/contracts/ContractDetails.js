@@ -35,6 +35,7 @@ import {
 } from '@mui/icons-material';
 import { contractAPI } from '../../api/contractAPI';
 import { payEscrowWithRazorpay } from '../../utils/razorpayCheckout';
+import MilestoneTracker from './MilestoneTracker';
 
 const ContractDetails = () => {
   const { id } = useParams();
@@ -42,6 +43,7 @@ const ContractDetails = () => {
   const [contract, setContract] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [funding, setFunding] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [rating, setRating] = useState(5);
@@ -87,18 +89,19 @@ const ContractDetails = () => {
 
   const handleCompleteContract = async () => {
     if (!review.trim()) {
-      alert('Please provide a review');
+      setError('Please provide a review');
       return;
     }
 
     try {
       setCompleting(true);
+      setError('');
       await contractAPI.completeContract(id, rating, review);
-      alert('✅ Contract completed successfully! Payment has been released to freelancer.');
+      setSuccess('Contract completed successfully!');
       setCompletionDialogOpen(false);
-      fetchContractDetails();
+      await fetchContractDetails();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to complete contract');
+      setError(err.response?.data?.message || err.message || 'Failed to complete contract');
     } finally {
       setCompleting(false);
     }
@@ -167,7 +170,7 @@ const ContractDetails = () => {
           <Typography variant="h4">Contract: {contract.jobTitle}</Typography>
           <Box sx={{ display: 'flex', gap: 1 }}>
             <Chip 
-              label={`₹${contract.totalAmount ?? contract.amount}`} 
+              label={`₹${contract.totalAmount}`} 
               color="primary" 
               icon={<AttachMoney />}
             />
@@ -199,7 +202,7 @@ const ContractDetails = () => {
                   <strong>Title:</strong> {contract.jobTitle}
                 </Typography>
                 <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
-                  {contract.jobDescription?.substring(0, 150)}...
+                  {(contract.description || '').substring(0, 150)}
                 </Typography>
               </CardContent>
             </Card>
@@ -236,7 +239,6 @@ const ContractDetails = () => {
                   <Person sx={{ mr: 1 }} /> Client
                 </Typography>
                 <Typography variant="body1">{contract.clientName}</Typography>
-                <Typography variant="body2" color="textSecondary">{contract.clientEmail}</Typography>
               </CardContent>
             </Card>
           </Grid>
@@ -248,7 +250,6 @@ const ContractDetails = () => {
                   <Person sx={{ mr: 1 }} /> Freelancer
                 </Typography>
                 <Typography variant="body1">{contract.freelancerName}</Typography>
-                <Typography variant="body2" color="textSecondary">{contract.freelancerEmail}</Typography>
                 {contract.freelancerRating && (
                   <Box sx={{ display: 'flex', alignItems: 'center', mt: 1 }}>
                     <Star sx={{ fontSize: 16, color: 'warning.main', mr: 0.5 }} />
@@ -260,12 +261,20 @@ const ContractDetails = () => {
           </Grid>
         </Grid>
 
+        {/* Milestones */}
+        <MilestoneTracker
+          contractId={id}
+          userRole={user.role}
+          onUpdated={fetchContractDetails}
+        />
+
         {/* Actions based on role and status */}
         <Box sx={{ mt: 4, p: 3, bgcolor: 'grey.50', borderRadius: 2 }}>
           <Typography variant="h6" gutterBottom>
             Contract Actions
           </Typography>
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+          {success && <Alert severity="success" sx={{ mb: 2 }}>{success}</Alert>}
           
           {canFund && (
             <Box sx={{ mb: 2 }}>
@@ -278,25 +287,16 @@ const ContractDetails = () => {
                 onClick={handleFundEscrow}
                 disabled={funding}
               >
-                {funding ? <CircularProgress size={24} /> : `Fund Escrow (₹${contract.totalAmount ?? contract.amount})`}
+                {funding ? <CircularProgress size={24} /> : `Fund Escrow (₹${contract.totalAmount})`}
               </Button>
             </Box>
           )}
 
           {canStartWork && (
             <Box sx={{ mb: 2 }}>
-              <Alert severity="success" sx={{ mb: 2 }}>
-                Escrow has been funded! You can now start working on this project.
+              <Alert severity="success">
+                Escrow is funded. Submit your deliverables in the Milestones section above.
               </Alert>
-              <Button
-                variant="contained"
-                onClick={() => {
-                  // Mark contract as in progress
-                  alert('Work started! Update your progress regularly.');
-                }}
-              >
-                Start Work
-              </Button>
             </Box>
           )}
 

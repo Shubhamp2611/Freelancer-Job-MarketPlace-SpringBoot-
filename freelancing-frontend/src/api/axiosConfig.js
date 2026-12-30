@@ -69,9 +69,9 @@ axiosInstance.interceptors.response.use(
       window.location.href = '/login';
     }
     
-    // Handle network errors
+    // Handle network errors without blocking browser dialogs
     if (error.code === 'ECONNABORTED') {
-      alert('Request timeout. Please check your connection.');
+      console.warn('Request timeout. Please check your connection.');
     }
     
     return Promise.reject(error);

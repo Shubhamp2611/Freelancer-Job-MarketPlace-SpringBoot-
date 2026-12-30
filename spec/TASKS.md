@@ -39,17 +39,17 @@ After EVERY task: update `docs/EXPLAINER.md`, run the relevant check, and commit
 **REVIEW GATE 1 — backend hardening.** Human reviews diffs, runs API checks, reads updated `docs/EXPLAINER.md`.
 
 ## Phase 2 — Automated Tests
-- [ ] **T-201 Run & verify existing backend suite.** Run `./mvnw test` in `Freelancing_Service/` and record actual pass/fail output (note whether Docker is required for `PostgresIntegrationTest`).
+- [x] **T-201 Run & verify existing backend suite.** Run `./mvnw test` in `Freelancing_Service/` and record actual pass/fail output (note whether Docker is required for `PostgresIntegrationTest`).
   Done when: exact test results are recorded honestly with any failures logged.
-- [ ] **T-202 Add regression tests for Phase 1 fixes.** Cover non-admin `403` on `GET /api/proposals`, `500` error masking, `/forgot-password` non-enumeration, and spoofed image upload rejection.
+- [x] **T-202 Add regression tests for Phase 1 fixes.** Cover non-admin `403` on `GET /api/proposals`, `500` error masking, `/forgot-password` non-enumeration, and spoofed image upload rejection.
   Done when: new tests pass under `./mvnw test`.
-- [ ] **T-203 Add frontend smoke test check (optional — ask before adding test deps).** Confirm with human whether to add Vitest + React Testing Library or keep `npm run build` + manual QA as the frontend gate.
+- [x] **T-203 Add frontend smoke test check (optional — ask before adding test deps).** Confirm with human whether to add Vitest + React Testing Library or keep `npm run build` + manual QA as the frontend gate.
   Done when: decision recorded in `docs/EXPLAINER.md` and `npm run build` passes.
 
 **REVIEW GATE 2 — tests green.**
 
 ## Phase 3 — Frontend Alignment & Polish
-- [ ] **T-301 Verify API contract alignment & fix known UI blockers.** Fix `MilestoneTracker.js` React Query v5 syntax, `authAPI.refreshToken` `Content-Type: text/plain`, `authAPI.logout` clearing `refreshToken`, remaining `ContractDetails.js` DTO field names (`description`, `clientName`/`freelancerName`), `testConnection.js` (`/actuator/health`), `$` vs `₹` currency consistency, and blocking `alert()` calls.
+- [x] **T-301 Verify API contract alignment & fix known UI blockers.** Fix `MilestoneTracker.js` React Query v5 syntax, `authAPI.refreshToken` `Content-Type: text/plain`, `authAPI.logout` clearing `refreshToken`, remaining `ContractDetails.js` DTO field names (`description`, `clientName`/`freelancerName`), `testConnection.js` (`/actuator/health`), `$` vs `₹` currency consistency, and blocking `alert()` calls.
   Done when: zero mismatched endpoint paths, React Query crashes, or broken error reads remain in `src/`.
 - [ ] **T-302 Wire missing real UI features & end-to-end flow check.** Wire `stompClient.js` live contract chat into `ContractDetails.js`, replace mocked data in `AdminDashboard.js` with `adminAPI`, wire dispute raise/resolve + profile picture upload + `/reset-password`, remove hardcoded mock dashboard stats, and verify the full flow in the browser.
   Done when: all flows work cleanly in the browser against the local backend with zero console errors.
