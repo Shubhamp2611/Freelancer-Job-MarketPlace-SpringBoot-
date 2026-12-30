@@ -23,7 +23,7 @@ After EVERY task: update `docs/EXPLAINER.md`, run the relevant check, and commit
 **REVIEW GATE 0: human makes a test-mode payment in the browser.**
 
 ## Phase 1 — Backend Hardening
-- [ ] **T-101 Tighten `GlobalExceptionHandler`.** Return a generic message on `500` (log exception server-side), avoid exposing internal messages, and preserve `403`/`400` structured JSON shape. Optionally introduce domain exceptions for `404`/`409` if keeping the diff small.
+- [x] **T-101 Tighten `GlobalExceptionHandler`.** Return a generic message on `500` (log exception server-side), avoid exposing internal messages, and preserve `403`/`400` structured JSON shape. Optionally introduce domain exceptions for `404`/`409` if keeping the diff small.
   Done when: unhandled `Exception` returns `500` without leaking internal exception messages.
 - [ ] **T-102 Lock down `ProposalController` admin routes.** Restrict `GET /api/proposals` and `GET /api/proposals/status/{status}` to `ROLE_ADMIN` (in both `SecurityConfig` and/or controller guard), and verify `GET /api/jobs/status/{status}` access rule matches `SPEC.md`.
   Done when: non-admin calls to `GET /api/proposals` return `403 Forbidden`, while `ADMIN` succeeds.

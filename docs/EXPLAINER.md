@@ -59,10 +59,10 @@ Browser (React 18 + Vite)
 
 ### Freelancing_Service/src/main/java/com/marketplace/exception/GlobalExceptionHandler.java
 - Purpose: Central `@RestControllerAdvice` turning thrown exceptions into consistent JSON error payloads (`timestamp`, `status`, `error`, `message`).
-- Key parts: `handleAccessDenied` (`403`), `handleValidation` (`400`), `handleRuntimeException` (`400`), `handleException` (`500`), `buildError`.
+- Key parts: `handleAccessDenied` (`403`), `handleValidation` (`400`), `handleRuntimeException` (`400`), `handleException` (`500`, logs stack trace server-side via SLF4J and returns `"An unexpected error occurred"`), `buildError`.
 - Connects to: All Spring MVC controllers.
-- Why it is written this way: Prevents duplicating try/catch response formatting in every controller.
-- Check yourself: Why is returning `ex.getMessage()` inside the `500` handler risky in production?
+- Why it is written this way: Prevents duplicating try/catch response formatting in every controller and keeps internal SQL/stack details out of `500` responses while still logging them server-side for debugging.
+- Check yourself: Why should `500` responses return a generic message to clients while logging the full exception server-side?
 
 ### Freelancing_Service/src/main/java/com/marketplace/job/JobService.java
 - Purpose: Handles job CRUD, filtered search, soft deletion, and explainable freelancer matching.
