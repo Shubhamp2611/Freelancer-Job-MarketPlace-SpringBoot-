@@ -80,7 +80,7 @@ const JobList = ({ filter = 'open' }) => {
                   size="small"
                   color="primary"
                   component={Link}
-                  to={`/jobs/${job.id}/apply`}
+                  to={`/jobs/${job.id}/propose`}
                 >
                   Apply
                 </Button>

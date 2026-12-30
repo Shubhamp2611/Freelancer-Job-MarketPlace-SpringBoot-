@@ -19,7 +19,8 @@ import {
 } from '@mui/material';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { authAPI } from '../../api/authAPI';
+import { useDispatch } from 'react-redux';
+import { register as registerUser } from '../../store/slices/authSlice';
 import {
   Visibility,
   VisibilityOff,
@@ -114,22 +115,15 @@ const Register = () => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
   const registerMutation = useMutation({
-    mutationFn: (userData) => authAPI.register(userData),
-    onSuccess: (response) => {
-      // Original success handling preserved
-      const { accessToken, email } = response.data;
-      localStorage.setItem('token', accessToken);
-      localStorage.setItem('user', JSON.stringify({ 
-        email, 
-        role: role,
-        name: formData.name 
-      }));
+    mutationFn: (userData) => dispatch(registerUser(userData)).unwrap(),
+    onSuccess: () => {
       navigate('/');
     },
     onError: (error) => {
-      setError(error.response?.data?.message || 'Registration failed. Please try again.');
+      setError(typeof error === 'string' ? error : error?.message || 'Registration failed. Please try again.');
     },
   });
 

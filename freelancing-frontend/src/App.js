@@ -164,7 +164,7 @@ const router = createBrowserRouter(
         { 
           path: '/contracts/:id/fund', 
           element: (
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={['CLIENT']}>
               <FundEscrow />
             </ProtectedRoute>
           ) 

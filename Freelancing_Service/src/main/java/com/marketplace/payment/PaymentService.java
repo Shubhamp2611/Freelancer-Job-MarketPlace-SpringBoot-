@@ -108,7 +108,8 @@ public class PaymentService {
                 "orderId", entry.getProviderReference(),
                 "amount", entry.getAmount(),
                 "currency", currency,
-                "status", entry.getStatus().name()
+                "status", entry.getStatus().name(),
+                "keyId", keyId != null ? keyId : ""
         );
     }
 

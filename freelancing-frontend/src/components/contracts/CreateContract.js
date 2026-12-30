@@ -63,6 +63,7 @@ const CreateContract = () => {
     try {
       const contractData = {
         ...formData,
+        deadline: formData.dueDate,
         milestones: formData.milestones.map(m => ({
           ...m,
           amount: parseFloat(m.amount) || 0

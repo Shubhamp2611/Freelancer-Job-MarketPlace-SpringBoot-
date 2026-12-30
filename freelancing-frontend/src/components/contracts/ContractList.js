@@ -218,13 +218,6 @@ const ContractList = () => {
             ))}
           </Grid>
         )}
-
-        {/* Debug info (remove in production) */}
-        <Paper sx={{ p: 2, mt: 4, bgcolor: 'grey.100' }}>
-          <Typography variant="caption" color="text.secondary">
-            Debug: User ID: {user.id} | Role: {user.role} | Contracts: {contracts.length}
-          </Typography>
-        </Paper>
       </Box>
     </Container>
   );
