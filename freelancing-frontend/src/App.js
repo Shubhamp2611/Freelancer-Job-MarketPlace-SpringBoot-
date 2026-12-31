@@ -93,6 +93,14 @@ const router = createBrowserRouter(
           ) 
         },
         { 
+          path: '/dashboard', 
+          element: (
+            <ProtectedRoute>
+              <Dashboard />
+            </ProtectedRoute>
+          ) 
+        },
+        { 
           path: '/admin', 
           element: (
             <ProtectedRoute allowedRoles={['ADMIN']}>

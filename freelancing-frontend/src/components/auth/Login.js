@@ -170,7 +170,7 @@ const Login = () => {
                   fontFamily: '"Sora", sans-serif', 
                   fontWeight: 800, 
                   fontSize: '1.6rem', 
-                  background: 'linear-gradient(135deg, #F1F5F9 30%, #6EE7B7 100%)',
+                  background: 'var(--km-cta-bg)',
                   WebkitBackgroundClip: 'text',
                   WebkitTextFillColor: 'transparent',
                   letterSpacing: '-0.02em',
@@ -364,11 +364,11 @@ const Login = () => {
                   component={Link} 
                   to="/forgot-password" 
                   sx={{ 
-                    color: '#6EE7B7', 
+                    color: 'var(--km-accent)', 
                     fontSize: '0.8rem', 
                     fontWeight: 600, 
                     textDecoration: 'none', 
-                    '&:hover': { color: '#34D399' } 
+                    '&:hover': { opacity: 0.85 } 
                   }}
                 >
                   Forgot password?
@@ -530,14 +530,14 @@ const Login = () => {
                     borderRadius: '12px',
                     px: 4,
                     py: 1.25,
-                    borderColor: 'rgba(110,231,183,0.3)',
-                    color: '#6EE7B7',
+                    borderColor: 'var(--km-border-strong)',
+                    color: 'var(--km-accent)',
                     fontWeight: 700,
                     textTransform: 'none',
                     borderWidth: '1px',
                     '&:hover': {
-                      borderColor: '#6EE7B7',
-                      backgroundColor: 'rgba(110,231,183,0.08)',
+                      borderColor: 'var(--km-accent)',
+                      backgroundColor: 'var(--km-surface-hover)',
                       borderWidth: '1px',
                     },
                   }}
@@ -562,7 +562,7 @@ const Login = () => {
                 <Link 
                   to="/terms" 
                   style={{ 
-                    color: '#6EE7B7', 
+                    color: 'var(--km-accent)', 
                     textDecoration: 'none', 
                     fontWeight: 600 
                   }}
@@ -573,7 +573,7 @@ const Login = () => {
                 <Link 
                   to="/privacy" 
                   style={{ 
-                    color: '#6EE7B7', 
+                    color: 'var(--km-accent)', 
                     textDecoration: 'none', 
                     fontWeight: 600 
                   }}

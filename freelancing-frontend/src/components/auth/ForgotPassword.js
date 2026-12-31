@@ -186,13 +186,13 @@ const ForgotPassword = () => {
                     opacity: 0.3,
                   }
                 }}>
-                  <BoltRounded sx={{ fontSize: 26, color: '#0A0A0F', position: 'relative', zIndex: 1 }} />
+                  <BoltRounded sx={{ fontSize: 26, color: 'var(--km-accent-contrast)', position: 'relative', zIndex: 1 }} />
                 </Box>
                 <Typography sx={{ 
                   fontFamily: '"Sora", sans-serif', 
                   fontWeight: 800, 
                   fontSize: '1.6rem', 
-                  background: 'linear-gradient(135deg, #F1F5F9 30%, #6EE7B7 100%)',
+                  background: 'var(--km-cta-bg)',
                   WebkitBackgroundClip: 'text',
                   WebkitTextFillColor: 'transparent',
                   letterSpacing: '-0.02em',
@@ -484,7 +484,7 @@ const ForgotPassword = () => {
                   fontWeight: 600,
                   transition: 'color 0.2s ease',
                   '&:hover': { 
-                    color: '#6EE7B7' 
+                    color: 'var(--km-accent)' 
                   } 
                 }}
               >

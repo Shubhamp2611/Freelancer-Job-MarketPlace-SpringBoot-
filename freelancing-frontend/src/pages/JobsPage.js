@@ -501,11 +501,11 @@ const JobsPage = () => {
                   fontFamily: '"Sora", sans-serif', 
                   fontWeight: 700, 
                   borderRadius: '12px', 
-                  background: 'linear-gradient(135deg, #6EE7B7, #34D399)', 
-                  color: '#0A0A0F', 
-                  boxShadow: '0 0 30px rgba(110,231,183,0.25)', 
+                  background: 'var(--km-cta-bg)', 
+                  color: 'var(--km-accent-contrast)', 
+                  boxShadow: 'var(--km-shadow)', 
                   '&:hover': { 
-                    boxShadow: '0 0 40px rgba(110,231,183,0.4)',
+                    filter: 'brightness(1.06)',
                     transform: 'translateY(-2px)',
                   },
                   transition: 'all 0.2s ease',
@@ -526,11 +526,11 @@ const JobsPage = () => {
                   fontFamily: '"Sora", sans-serif', 
                   fontWeight: 700, 
                   borderRadius: '12px',
-                  borderColor: 'rgba(110,231,183,0.3)',
-                  color: '#6EE7B7',
+                  borderColor: 'var(--km-border-strong)',
+                  color: 'var(--km-accent)',
                   '&:hover': {
-                    borderColor: '#6EE7B7',
-                    background: 'rgba(110,231,183,0.08)',
+                    borderColor: 'var(--km-accent)',
+                    background: 'var(--km-surface-hover)',
                   }
                 }}
               >
@@ -566,10 +566,10 @@ const JobsPage = () => {
                     minHeight: 48,
                   }, 
                   '& .Mui-selected': { 
-                    color: '#6EE7B7 !important' 
+                    color: 'var(--km-accent) !important' 
                   }, 
                   '& .MuiTabs-indicator': { 
-                    background: '#6EE7B7', 
+                    background: 'var(--km-accent)', 
                     height: 3, 
                     borderRadius: 1,
                   } 
@@ -647,11 +647,11 @@ const JobsPage = () => {
               sx={{ 
                 px: 3, 
                 borderRadius: '12px',
-                background: 'linear-gradient(135deg, #6EE7B7, #34D399)',
-                color: '#0A0A0F',
+                background: 'var(--km-cta-bg)',
+                color: 'var(--km-accent-contrast)',
                 fontWeight: 600,
                 '&:hover': {
-                  background: 'linear-gradient(135deg, #34D399, #6EE7B7)',
+                  filter: 'brightness(1.06)',
                 }
               }}
             >
@@ -672,8 +672,8 @@ const JobsPage = () => {
                 borderColor: DARK.border,
                 color: DARK.subtle,
                 '&:hover': {
-                  borderColor: '#6EE7B7',
-                  color: '#6EE7B7',
+                  borderColor: 'var(--km-accent)',
+                  color: 'var(--km-accent)',
                 }
               }}
             >

@@ -31,8 +31,11 @@ services:
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
       RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
       RAZORPAY_CURRENCY: ${RAZORPAY_CURRENCY:-INR}
+    volumes:
+      - uploads_data:/app/uploads
     ports:
       - "${BACKEND_PORT:-8080}:8080"
 
 volumes:
   postgres_data:
+  uploads_data:

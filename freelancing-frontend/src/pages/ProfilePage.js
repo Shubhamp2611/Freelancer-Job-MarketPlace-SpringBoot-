@@ -360,7 +360,7 @@ const ProfilePage = () => {
   }
 
   return (
-    <Box sx={{ background: DARK.bg, minHeight: '100vh', py: 4 }}>
+    <Box sx={{ background: DARK.bg, minHeight: '100vh', py: 4, position: 'relative', overflow: 'hidden' }}>
       {/* Google Fonts Import */}
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap');

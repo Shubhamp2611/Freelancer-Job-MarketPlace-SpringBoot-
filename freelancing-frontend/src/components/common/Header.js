@@ -126,7 +126,7 @@ const Logo = () => {
           fontFamily: '"Sora", sans-serif',
           fontWeight: 800,
           fontSize: '1.1rem',
-          background: 'linear-gradient(135deg, #F1F5F9 30%, #6EE7B7 100%)',
+          background: 'var(--km-cta-bg)',
           WebkitBackgroundClip: 'text',
           WebkitTextFillColor: 'transparent',
           letterSpacing: '-0.02em',
@@ -140,14 +140,14 @@ const Logo = () => {
           fontFamily: '"Sora", sans-serif',
           fontWeight: 800,
           fontSize: '1.1rem',
-          background: 'linear-gradient(135deg, #F1F5F9 30%, #6EE7B7 100%)',
+          background: 'var(--km-cta-bg)',
           WebkitBackgroundClip: 'text',
           WebkitTextFillColor: 'transparent',
           letterSpacing: '-0.02em',
           display: { xs: 'block', sm: 'none' },
         }}
       >
-        FH
+        KM
       </Typography>
     </Box>
   );
@@ -505,13 +505,13 @@ const Header = () => {
                     background: 'rgba(110,231,183,0.12)',
                   },
                   '& .MuiListItemIcon-root': {
-                    color: '#6EE7B7',
+                    color: 'var(--km-accent)',
                   },
                 },
               }}
             >
               <ListItemIconDrawer sx={{ 
-                color: isActive(item.path) ? '#6EE7B7' : '#475569', 
+                color: isActive(item.path) ? 'var(--km-accent)' : 'var(--km-muted)', 
                 minWidth: 36 
               }}>
                 {item.icon}
@@ -522,7 +522,7 @@ const Header = () => {
                 primaryTypographyProps={{ 
                   fontSize: '0.875rem', 
                   fontWeight: isActive(item.path) ? 700 : 600,
-                  color: isActive(item.path) ? '#6EE7B7' : 'var(--km-subtle)'
+                  color: isActive(item.path) ? 'var(--km-accent)' : 'var(--km-subtle)'
                 }}
                 secondaryTypographyProps={{
                   fontSize: '0.7rem',
@@ -707,7 +707,7 @@ const Header = () => {
                   onClick={handleDrawerToggle}
                   sx={{ 
                     color: 'var(--km-subtle)',
-                    '&:hover': { color: '#6EE7B7' }
+                    '&:hover': { color: 'var(--km-accent)' }
                   }}
                 >
                   <MenuIcon />
@@ -750,7 +750,7 @@ const Header = () => {
                     }}
                   >
                     <SearchIcon sx={{ 
-                      color: searchFocused ? '#6EE7B7' : '#475569', 
+                      color: searchFocused ? 'var(--km-accent)' : 'var(--km-muted)', 
                       fontSize: 18, 
                       mr: 1,
                       transition: 'color 0.2s ease',
@@ -811,11 +811,11 @@ const Header = () => {
                           borderRadius: '8px',
                           fontSize: '0.8rem',
                           fontWeight: 600,
-                          color: isActive(item.path) ? '#6EE7B7' : 'var(--km-subtle)',
+                          color: isActive(item.path) ? 'var(--km-accent)' : 'var(--km-subtle)',
                           background: item.highlight
-                            ? 'linear-gradient(135deg, rgba(110,231,183,0.15), rgba(129,140,248,0.1))'
-                            : isActive(item.path) ? 'rgba(110,231,183,0.08)' : 'transparent',
-                          border: item.highlight ? '1px solid rgba(110,231,183,0.2)' : 'none',
+                            ? 'var(--km-surface-hover)'
+                            : isActive(item.path) ? 'var(--km-surface-hover)' : 'transparent',
+                          border: item.highlight ? '1px solid var(--km-border-strong)' : 'none',
                           position: 'relative',
                           overflow: 'hidden',
                           '&::before': item.highlight ? {
@@ -829,8 +829,8 @@ const Header = () => {
                             transition: 'left 0.5s ease',
                           } : {},
                           '&:hover': {
-                            color: '#6EE7B7',
-                            background: 'rgba(110,231,183,0.08)',
+                            color: 'var(--km-accent)',
+                            background: 'var(--km-surface-hover)',
                             '&::before': {
                               left: '100%',
                             },
@@ -876,9 +876,9 @@ const Header = () => {
                       color: 'var(--km-subtle)',
                       transition: 'transform 0.3s ease',
                       '&:hover': {
-                        color: '#6EE7B7',
+                        color: 'var(--km-accent)',
                         transform: 'rotate(180deg)',
-                        background: 'rgba(110,231,183,0.08)',
+                        background: 'var(--km-surface-hover)',
                       },
                     }}
                   >
@@ -895,7 +895,7 @@ const Header = () => {
                       onClick={() => navigate('/messages')}
                       sx={{
                         color: 'var(--km-subtle)',
-                        '&:hover': { color: '#6EE7B7', background: 'rgba(110,231,183,0.08)' },
+                        '&:hover': { color: 'var(--km-accent)', background: 'var(--km-surface-hover)' },
                       }}
                     >
                       <Badge
@@ -920,7 +920,7 @@ const Header = () => {
                       onClick={handleNotificationOpen}
                       sx={{
                         color: 'var(--km-subtle)',
-                        '&:hover': { color: '#6EE7B7', background: 'rgba(110,231,183,0.08)' },
+                        '&:hover': { color: 'var(--km-accent)', background: 'var(--km-surface-hover)' },
                       }}
                     >
                       <Badge

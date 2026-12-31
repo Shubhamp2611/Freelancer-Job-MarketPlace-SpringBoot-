@@ -271,7 +271,7 @@ const Register = () => {
                   fontFamily: '"Sora", sans-serif', 
                   fontWeight: 800, 
                   fontSize: '1.6rem', 
-                  background: 'linear-gradient(135deg, #F1F5F9 30%, #6EE7B7 100%)',
+                  background: 'var(--km-cta-bg)',
                   WebkitBackgroundClip: 'text',
                   WebkitTextFillColor: 'transparent',
                   letterSpacing: '-0.02em',
@@ -707,10 +707,10 @@ const Register = () => {
               component={Link}
               to="/login"
               sx={{
-                color: '#6EE7B7',
+                color: 'var(--km-accent)',
                 fontWeight: 700,
                 textDecoration: 'none',
-                '&:hover': { color: '#34D399' },
+                '&:hover': { opacity: 0.85 },
               }}
             >
               Sign in
@@ -732,7 +732,7 @@ const Register = () => {
             <Link 
               to="/terms" 
               style={{ 
-                color: '#6EE7B7', 
+                color: 'var(--km-accent)', 
                 textDecoration: 'none', 
                 fontWeight: 600 
               }}
@@ -743,7 +743,7 @@ const Register = () => {
             <Link 
               to="/privacy" 
               style={{ 
-                color: '#6EE7B7', 
+                color: 'var(--km-accent)', 
                 textDecoration: 'none', 
                 fontWeight: 600 
               }}
