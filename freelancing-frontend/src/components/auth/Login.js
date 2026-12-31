@@ -94,7 +94,7 @@ const Login = () => {
   return (
     <Box sx={{ 
       minHeight: '100vh', 
-      background: '#0A0A0F', 
+      background: 'var(--km-bg)', 
       display: 'flex', 
       alignItems: 'center', 
       position: 'relative', 
@@ -159,12 +159,12 @@ const Login = () => {
                     content: '""',
                     position: 'absolute',
                     inset: 1,
-                    background: 'linear-gradient(135deg, #6EE7B7, #818CF8)',
+                    background: 'var(--km-cta-bg)',
                     borderRadius: '12px',
                     opacity: 0.3,
                   }
                 }}>
-                  <BoltRounded sx={{ fontSize: 26, color: '#0A0A0F', position: 'relative', zIndex: 1 }} />
+                  <BoltRounded sx={{ fontSize: 26, color: 'var(--km-accent-contrast)', position: 'relative', zIndex: 1 }} />
                 </Box>
                 <Typography sx={{ 
                   fontFamily: '"Sora", sans-serif', 
@@ -175,7 +175,7 @@ const Login = () => {
                   WebkitTextFillColor: 'transparent',
                   letterSpacing: '-0.02em',
                 }}>
-                  FreelanceHub
+                  Kaamly
                 </Typography>
               </Box>
             </motion.div>
@@ -185,7 +185,7 @@ const Login = () => {
               sx={{ 
                 fontFamily: '"Sora", sans-serif', 
                 fontWeight: 800, 
-                color: '#F1F5F9', 
+                color: 'var(--km-text)', 
                 mb: 1, 
                 letterSpacing: '-0.03em' 
               }}
@@ -199,7 +199,7 @@ const Login = () => {
 
           {/* Login Card */}
           <Box sx={{ 
-            background: '#111118', 
+            background: 'var(--km-paper)', 
             border: '1px solid rgba(148,163,184,0.08)', 
             borderRadius: '24px', 
             p: { xs: 3, sm: 5 }, 
@@ -232,7 +232,7 @@ const Login = () => {
                 <Typography 
                   variant="caption" 
                   sx={{ 
-                    color: '#94A3B8', 
+                    color: 'var(--km-subtle)', 
                     fontWeight: 700, 
                     letterSpacing: '0.05em', 
                     textTransform: 'uppercase', 
@@ -260,7 +260,7 @@ const Login = () => {
                   }}
                   sx={{
                     '& .MuiOutlinedInput-root': {
-                      background: '#16161F',
+                      background: 'var(--km-surface)',
                       borderRadius: '12px',
                       '& fieldset': {
                         borderColor: 'rgba(148,163,184,0.1)',
@@ -275,7 +275,7 @@ const Login = () => {
                       },
                     },
                     '& input': {
-                      color: '#F1F5F9',
+                      color: 'var(--km-text)',
                       py: 1.5,
                       fontSize: '0.9rem',
                       '&::placeholder': {
@@ -292,7 +292,7 @@ const Login = () => {
                 <Typography 
                   variant="caption" 
                   sx={{ 
-                    color: '#94A3B8', 
+                    color: 'var(--km-subtle)', 
                     fontWeight: 700, 
                     letterSpacing: '0.05em', 
                     textTransform: 'uppercase', 
@@ -331,7 +331,7 @@ const Login = () => {
                   }}
                   sx={{
                     '& .MuiOutlinedInput-root': {
-                      background: '#16161F',
+                      background: 'var(--km-surface)',
                       borderRadius: '12px',
                       '& fieldset': {
                         borderColor: 'rgba(148,163,184,0.1)',
@@ -346,7 +346,7 @@ const Login = () => {
                       },
                     },
                     '& input': {
-                      color: '#F1F5F9',
+                      color: 'var(--km-text)',
                       py: 1.5,
                       fontSize: '0.9rem',
                       '&::placeholder': {
@@ -389,8 +389,8 @@ const Login = () => {
                     fontWeight: 700,
                     borderRadius: '12px',
                     mb: 2,
-                    background: 'linear-gradient(135deg, #6EE7B7, #818CF8)',
-                    color: '#0A0A0F',
+                    background: 'var(--km-cta-bg)',
+                    color: 'var(--km-accent-contrast)',
                     textTransform: 'none',
                     boxShadow: '0 4px 20px rgba(110,231,183,0.3)',
                     '&:hover': {
@@ -400,7 +400,7 @@ const Login = () => {
                   }}
                 >
                   {loginMutation.isPending ? (
-                    <CircularProgress size={22} sx={{ color: '#0A0A0F' }} />
+                    <CircularProgress size={22} sx={{ color: 'var(--km-accent-contrast)' }} />
                   ) : (
                     'Sign In'
                   )}
@@ -410,10 +410,10 @@ const Login = () => {
 
             {/* Demo Accounts Section */}
             <Divider sx={{ 
-              borderColor: 'rgba(148,163,184,0.08)', 
+              borderColor: 'var(--km-border)', 
               my: 4,
               '&::before, &::after': { 
-                borderColor: 'rgba(148,163,184,0.08)' 
+                borderColor: 'var(--km-border)' 
               }
             }}>
               <Typography 
@@ -434,7 +434,7 @@ const Login = () => {
               <Typography 
                 variant="caption" 
                 sx={{ 
-                  color: '#94A3B8', 
+                  color: 'var(--km-subtle)', 
                   display: 'block',
                   textAlign: 'center',
                   mb: 2,

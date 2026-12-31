@@ -178,25 +178,26 @@ const ClientDashboard = () => {
       sx={{
         p: 3,
         height: '100%',
-        background: '#111118',
-        border: '1px solid rgba(148,163,184,0.10)',
-        borderRadius: '14px',
+        background: 'var(--km-paper)',
+        backdropFilter: 'blur(18px)',
+        border: '1px solid var(--km-border)',
+        borderRadius: '18px',
         position: 'relative',
         overflow: 'hidden',
         transition: 'all 0.2s ease',
         '&:hover': {
-          borderColor: `${color}55`,
+          borderColor: `${color}66`,
           transform: 'translateY(-2px)',
         },
       }}
     >
       <Box
         sx={{
-          width: 40,
-          height: 40,
-          borderRadius: '10px',
-          background: `${color}18`,
-          border: `1px solid ${color}33`,
+          width: 42,
+          height: 42,
+          borderRadius: '12px',
+          background: `${color}1F`,
+          border: `1px solid ${color}38`,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -207,11 +208,11 @@ const ClientDashboard = () => {
       </Box>
       <Typography
         variant="h4"
-        sx={{ fontWeight: 700, color: '#F1F5F9', fontVariantNumeric: 'tabular-nums', mb: 0.5 }}
+        sx={{ fontWeight: 800, color: 'var(--km-text)', fontVariantNumeric: 'tabular-nums', mb: 0.5 }}
       >
         {value}
       </Typography>
-      <Typography variant="body2" sx={{ color: '#94A3B8', fontWeight: 500 }}>
+      <Typography variant="body2" sx={{ color: 'var(--km-subtle)', fontWeight: 500 }}>
         {label}
       </Typography>
       {subtitle && (
@@ -230,13 +231,13 @@ const ClientDashboard = () => {
         elevation={0}
         sx={{
           cursor: 'pointer',
-          borderRadius: '12px',
-          background: '#16161F',
-          border: '1px solid rgba(148,163,184,0.10)',
+          borderRadius: '16px',
+          background: 'var(--km-surface)',
+          border: '1px solid var(--km-border)',
           mb: 2,
           transition: 'all 0.2s ease',
           '&:hover': {
-            borderColor: 'rgba(110,231,183,0.35)',
+            borderColor: 'var(--km-border-strong)',
             transform: 'translateX(2px)',
           },
         }}
@@ -245,7 +246,7 @@ const ClientDashboard = () => {
         <CardContent sx={{ p: 2.5 }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1.5, gap: 2 }}>
             <Box sx={{ flex: 1 }}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#F1F5F9', mb: 1 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'var(--km-text)', mb: 1 }}>
                 {job.title}
               </Typography>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
@@ -258,14 +259,14 @@ const ClientDashboard = () => {
                   label={job.type}
                   size="small"
                   variant="outlined"
-                  sx={{ borderColor: 'rgba(148,163,184,0.18)', color: '#94A3B8', fontWeight: 500 }}
+                  sx={{ borderColor: 'var(--km-border)', color: 'var(--km-subtle)', fontWeight: 500 }}
                 />
               </Box>
             </Box>
             <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
               <Typography
                 variant="h6"
-                sx={{ fontWeight: 700, color: '#6EE7B7', fontVariantNumeric: 'tabular-nums' }}
+                sx={{ fontWeight: 800, color: 'var(--km-accent-2)', fontVariantNumeric: 'tabular-nums' }}
               >
                 ₹{Number(job.budget || 0).toLocaleString()}
               </Typography>
@@ -276,7 +277,7 @@ const ClientDashboard = () => {
             variant="body2"
             sx={{
               mb: 2,
-              color: '#94A3B8',
+              color: 'var(--km-subtle)',
               display: '-webkit-box',
               WebkitLineClamp: 2,
               WebkitBoxOrient: 'vertical',
@@ -286,17 +287,17 @@ const ClientDashboard = () => {
             {job.description}
           </Typography>
 
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', pt: 1.5, borderTop: '1px solid rgba(148,163,184,0.08)' }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', pt: 1.5, borderTop: '1px solid var(--km-border)' }}>
             <Box sx={{ display: 'flex', gap: 2 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                <People sx={{ fontSize: 16, color: '#94A3B8' }} />
-                <Typography variant="caption" sx={{ color: '#94A3B8', fontWeight: 600 }}>
+                <People sx={{ fontSize: 16, color: 'var(--km-muted)' }} />
+                <Typography variant="caption" sx={{ color: 'var(--km-subtle)', fontWeight: 600 }}>
                   {job.proposalCount ?? 0} proposals
                 </Typography>
               </Box>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                <Schedule sx={{ fontSize: 16, color: '#94A3B8' }} />
-                <Typography variant="caption" sx={{ color: '#94A3B8' }}>
+                <Schedule sx={{ fontSize: 16, color: 'var(--km-muted)' }} />
+                <Typography variant="caption" sx={{ color: 'var(--km-muted)' }}>
                   {new Date(job.createdAt).toLocaleDateString()}
                 </Typography>
               </Box>
@@ -305,8 +306,8 @@ const ClientDashboard = () => {
               endIcon={<ArrowForward sx={{ fontSize: 16 }} />}
               sx={{
                 textTransform: 'none',
-                fontWeight: 600,
-                color: '#6EE7B7',
+                fontWeight: 700,
+                color: 'var(--km-accent)',
                 p: 0,
                 minWidth: 0,
                 '&:hover': { background: 'transparent', opacity: 0.85 },
@@ -322,63 +323,76 @@ const ClientDashboard = () => {
 
   if (loading) {
     return (
-      <Box sx={{ bgcolor: '#0A0A0F', minHeight: '100vh', py: 4 }}>
+      <Box sx={{ minHeight: '100vh', py: 4 }}>
         <Container maxWidth="lg">
           <Box sx={{ mb: 4 }}>
-            <Skeleton width="40%" height={40} sx={{ bgcolor: '#111118', mb: 1 }} />
-            <Skeleton width="60%" height={24} sx={{ bgcolor: '#111118' }} />
+            <Skeleton width="40%" height={40} sx={{ bgcolor: 'var(--km-paper)', mb: 1 }} />
+            <Skeleton width="60%" height={24} sx={{ bgcolor: 'var(--km-paper)' }} />
           </Box>
           <Grid container spacing={3} sx={{ mb: 4 }}>
             {[1, 2, 3, 4].map(i => (
               <Grid item xs={12} sm={6} md={3} key={i}>
-                <Skeleton variant="rectangular" height={140} sx={{ bgcolor: '#111118', borderRadius: '14px' }} />
+                <Skeleton variant="rectangular" height={140} sx={{ bgcolor: 'var(--km-paper)', borderRadius: '18px' }} />
               </Grid>
             ))}
           </Grid>
-          <Skeleton variant="rectangular" height={280} sx={{ bgcolor: '#111118', borderRadius: '16px' }} />
+          <Skeleton variant="rectangular" height={280} sx={{ bgcolor: 'var(--km-paper)', borderRadius: '20px' }} />
         </Container>
       </Box>
     );
   }
 
   return (
-    <Box sx={{ bgcolor: '#0A0A0F', color: '#F1F5F9', minHeight: '100vh', py: 4 }}>
+    <Box sx={{ color: 'var(--km-text)', minHeight: '100vh', py: 4 }}>
       <Container maxWidth="lg">
-        {/* Header */}
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 4, alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
+        {/* Kaamly Hero Header Banner (Aurora in Light / Obsidian Gold in Dark) */}
+        <Box
+          sx={{
+            p: { xs: 3, md: 4 },
+            mb: 4,
+            borderRadius: '22px',
+            background: 'var(--km-hero-bg)',
+            border: '1px solid var(--km-border)',
+            boxShadow: 'var(--km-shadow)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 2,
+          }}
+        >
           <Box>
-            <Typography variant="h4" sx={{ fontWeight: 800, color: '#F1F5F9', letterSpacing: '-0.02em', mb: 0.5 }}>
+            <Chip
+              label="Kaamly · Razorpay Escrow Protected"
+              size="small"
+              sx={{
+                mb: 1.5,
+                bgcolor: 'rgba(255,255,255,0.14)',
+                color: '#FFFFFF',
+                border: '1px solid rgba(255,255,255,0.22)',
+                fontWeight: 700,
+              }}
+            />
+            <Typography variant="h4" sx={{ fontWeight: 800, color: '#FFFFFF', letterSpacing: '-0.02em', mb: 0.5 }}>
               Welcome back, {user?.name || 'Client'}
             </Typography>
-            <Typography variant="body2" sx={{ color: '#94A3B8' }}>
-              Manage posted jobs, review proposals, and track escrow milestones
+            <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.82)' }}>
+              Manage posted jobs, review proposals, and track per-milestone INR escrow
             </Typography>
           </Box>
           <Box sx={{ display: 'flex', gap: 1.5 }}>
-            <Tooltip title="Notifications">
-              <IconButton
-                sx={{
-                  bgcolor: '#111118',
-                  border: '1px solid rgba(148,163,184,0.12)',
-                  color: '#94A3B8',
-                  '&:hover': { bgcolor: '#16161F', color: '#F1F5F9' },
-                }}
-              >
-                <Notifications fontSize="small" />
-              </IconButton>
-            </Tooltip>
             <Button
               variant="contained"
               startIcon={<Add />}
               onClick={() => navigate('/jobs/create')}
               sx={{
-                background: '#6EE7B7',
-                color: '#0A0A0F',
+                background: 'var(--km-cta-bg)',
+                color: 'var(--km-accent-contrast)',
                 textTransform: 'none',
-                fontWeight: 700,
-                px: 2.5,
-                borderRadius: '8px',
-                '&:hover': { background: '#A7F3D0' },
+                fontWeight: 800,
+                px: 3,
+                py: 1.2,
+                borderRadius: '12px',
               }}
             >
               Post New Job
@@ -415,7 +429,7 @@ const ClientDashboard = () => {
               icon={<Work />}
               value={stats.activeJobs}
               label="Active Jobs"
-              color="#6EE7B7"
+              color="#14B8A6"
               subtitle="Receiving proposals"
             />
           </Grid>
@@ -424,7 +438,7 @@ const ClientDashboard = () => {
               icon={<Description />}
               value={stats.totalJobs}
               label="Total Jobs Posted"
-              color="#818CF8"
+              color="#6366F1"
             />
           </Grid>
           <Grid item xs={12} sm={6} md={3}>
@@ -432,7 +446,7 @@ const ClientDashboard = () => {
               icon={<People />}
               value={stats.pendingProposals}
               label="Pending Proposals"
-              color="#FCD34D"
+              color="#F5B041"
               subtitle="Awaiting review"
             />
           </Grid>
@@ -441,7 +455,7 @@ const ClientDashboard = () => {
               icon={<AttachMoney />}
               value={`₹${Number(stats.totalSpent || 0).toLocaleString()}`}
               label="Total Paid"
-              color="#6EE7B7"
+              color="#14B8A6"
             />
           </Grid>
         </Grid>
@@ -453,31 +467,32 @@ const ClientDashboard = () => {
               elevation={0}
               sx={{
                 p: 3,
-                borderRadius: '14px',
-                background: '#111118',
-                border: '1px solid rgba(148,163,184,0.10)',
+                borderRadius: '20px',
+                background: 'var(--km-paper)',
+                backdropFilter: 'blur(18px)',
+                border: '1px solid var(--km-border)',
               }}
             >
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
                 <Box>
-                  <Typography variant="h6" sx={{ fontWeight: 700, color: '#F1F5F9' }}>
+                  <Typography variant="h6" sx={{ fontWeight: 700, color: 'var(--km-text)' }}>
                     Your Recent Jobs
                   </Typography>
-                  <Typography variant="body2" sx={{ color: '#94A3B8' }}>
+                  <Typography variant="body2" sx={{ color: 'var(--km-subtle)' }}>
                     Track and manage your job postings
                   </Typography>
                 </Box>
-                <IconButton sx={{ color: '#94A3B8' }}>
+                <IconButton sx={{ color: 'var(--km-subtle)' }}>
                   <FilterList />
                 </IconButton>
               </Box>
 
               {recentJobs.length === 0 ? (
                 <Box sx={{ textAlign: 'center', py: 6 }}>
-                  <Typography variant="h6" sx={{ color: '#94A3B8' }} gutterBottom>
+                  <Typography variant="h6" sx={{ color: 'var(--km-subtle)' }} gutterBottom>
                     No jobs posted yet
                   </Typography>
-                  <Typography variant="body2" sx={{ color: '#64748B' }} paragraph>
+                  <Typography variant="body2" sx={{ color: 'var(--km-muted)' }} paragraph>
                     Create your first job posting to get started
                   </Typography>
                   <Button
@@ -485,12 +500,12 @@ const ClientDashboard = () => {
                     startIcon={<Add />}
                     onClick={() => navigate('/jobs/create')}
                     sx={{
-                      background: '#6EE7B7',
-                      color: '#0A0A0F',
+                      background: 'var(--km-cta-bg)',
+                      color: 'var(--km-accent-contrast)',
                       textTransform: 'none',
                       fontWeight: 700,
                       px: 3,
-                      borderRadius: '8px',
+                      borderRadius: '12px',
                     }}
                   >
                     Post Your First Job
@@ -510,12 +525,12 @@ const ClientDashboard = () => {
                 onClick={() => navigate('/jobs')}
                 sx={{
                   mt: 1,
-                  borderRadius: '8px',
-                  borderColor: 'rgba(148,163,184,0.16)',
-                  color: '#F1F5F9',
+                  borderRadius: '12px',
+                  borderColor: 'var(--km-border)',
+                  color: 'var(--km-text)',
                   textTransform: 'none',
                   fontWeight: 600,
-                  '&:hover': { borderColor: '#6EE7B7', bgcolor: 'rgba(110,231,183,0.06)' },
+                  '&:hover': { borderColor: 'var(--km-accent)' },
                 }}
               >
                 View All Jobs
@@ -526,54 +541,54 @@ const ClientDashboard = () => {
           {/* Right Sidebar */}
           <Grid item xs={12} lg={4}>
             {/* Activity Summary */}
-            <Paper elevation={0} sx={{ p: 3, mb: 3, borderRadius: '14px', background: '#111118', border: '1px solid rgba(148,163,184,0.10)' }}>
-              <Typography variant="h6" sx={{ fontWeight: 700, color: '#F1F5F9', mb: 2.5 }}>
+            <Paper elevation={0} sx={{ p: 3, mb: 3, borderRadius: '20px', background: 'var(--km-paper)', backdropFilter: 'blur(18px)', border: '1px solid var(--km-border)' }}>
+              <Typography variant="h6" sx={{ fontWeight: 700, color: 'var(--km-text)', mb: 2.5 }}>
                 Activity Summary
               </Typography>
 
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                <Box sx={{ p: 2, bgcolor: '#16161F', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.08)' }}>
+                <Box sx={{ p: 2, bgcolor: 'var(--km-surface)', borderRadius: '14px', border: '1px solid var(--km-border)' }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                    <Avatar sx={{ bgcolor: 'rgba(252,211,77,0.12)', color: '#FCD34D', width: 36, height: 36 }}>
+                    <Avatar sx={{ bgcolor: 'rgba(245,176,65,0.16)', color: 'var(--km-warn)', width: 36, height: 36 }}>
                       <Work sx={{ fontSize: 18 }} />
                     </Avatar>
                     <Box>
-                      <Typography variant="body2" sx={{ fontWeight: 600, color: '#F1F5F9' }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600, color: 'var(--km-text)' }}>
                         Pending Proposals
                       </Typography>
-                      <Typography variant="caption" sx={{ color: '#94A3B8' }}>
+                      <Typography variant="caption" sx={{ color: 'var(--km-subtle)' }}>
                         {stats.pendingProposals} awaiting review
                       </Typography>
                     </Box>
                   </Box>
                 </Box>
 
-                <Box sx={{ p: 2, bgcolor: '#16161F', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.08)' }}>
+                <Box sx={{ p: 2, bgcolor: 'var(--km-surface)', borderRadius: '14px', border: '1px solid var(--km-border)' }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                    <Avatar sx={{ bgcolor: 'rgba(129,140,248,0.12)', color: '#818CF8', width: 36, height: 36 }}>
+                    <Avatar sx={{ bgcolor: 'rgba(167,139,250,0.16)', color: 'var(--km-accent-3)', width: 36, height: 36 }}>
                       <People sx={{ fontSize: 18 }} />
                     </Avatar>
                     <Box>
-                      <Typography variant="body2" sx={{ fontWeight: 600, color: '#F1F5F9' }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600, color: 'var(--km-text)' }}>
                         Active Contracts
                       </Typography>
-                      <Typography variant="caption" sx={{ color: '#94A3B8' }}>
+                      <Typography variant="caption" sx={{ color: 'var(--km-subtle)' }}>
                         {stats.activeContracts} contracts in progress
                       </Typography>
                     </Box>
                   </Box>
                 </Box>
 
-                <Box sx={{ p: 2, bgcolor: '#16161F', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.08)' }}>
+                <Box sx={{ p: 2, bgcolor: 'var(--km-surface)', borderRadius: '14px', border: '1px solid var(--km-border)' }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                    <Avatar sx={{ bgcolor: 'rgba(110,231,183,0.12)', color: '#6EE7B7', width: 36, height: 36 }}>
+                    <Avatar sx={{ bgcolor: 'rgba(20,184,166,0.16)', color: 'var(--km-accent-2)', width: 36, height: 36 }}>
                       <TrendingUp sx={{ fontSize: 18 }} />
                     </Avatar>
                     <Box>
-                      <Typography variant="body2" sx={{ fontWeight: 600, color: '#F1F5F9' }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600, color: 'var(--km-text)' }}>
                         Total Paid
                       </Typography>
-                      <Typography variant="caption" sx={{ color: '#94A3B8' }}>
+                      <Typography variant="caption" sx={{ color: 'var(--km-subtle)' }}>
                         ₹{Number(stats.totalSpent || 0).toLocaleString()} across {stats.activeContracts} active contracts
                       </Typography>
                     </Box>
@@ -583,8 +598,8 @@ const ClientDashboard = () => {
             </Paper>
 
             {/* Quick Actions */}
-            <Paper elevation={0} sx={{ p: 3, borderRadius: '14px', background: '#111118', border: '1px solid rgba(148,163,184,0.10)' }}>
-              <Typography variant="h6" sx={{ fontWeight: 700, color: '#F1F5F9', mb: 2.5 }}>
+            <Paper elevation={0} sx={{ p: 3, borderRadius: '20px', background: 'var(--km-paper)', backdropFilter: 'blur(18px)', border: '1px solid var(--km-border)' }}>
+              <Typography variant="h6" sx={{ fontWeight: 700, color: 'var(--km-text)', mb: 2.5 }}>
                 Quick Actions
               </Typography>
 
@@ -595,13 +610,12 @@ const ClientDashboard = () => {
                   startIcon={<Add />}
                   onClick={() => navigate('/jobs/create')}
                   sx={{
-                    background: '#6EE7B7',
-                    color: '#0A0A0F',
+                    background: 'var(--km-cta-bg)',
+                    color: 'var(--km-accent-contrast)',
                     textTransform: 'none',
                     fontWeight: 700,
                     py: 1.25,
-                    borderRadius: '8px',
-                    '&:hover': { background: '#A7F3D0' },
+                    borderRadius: '12px',
                   }}
                 >
                   Post a New Job
@@ -614,10 +628,10 @@ const ClientDashboard = () => {
                     textTransform: 'none',
                     fontWeight: 600,
                     py: 1.1,
-                    borderRadius: '8px',
-                    borderColor: 'rgba(148,163,184,0.16)',
-                    color: '#F1F5F9',
-                    '&:hover': { borderColor: '#818CF8', bgcolor: 'rgba(129,140,248,0.08)' },
+                    borderRadius: '12px',
+                    borderColor: 'var(--km-border)',
+                    color: 'var(--km-text)',
+                    '&:hover': { borderColor: 'var(--km-accent-3)' },
                   }}
                 >
                   Manage Contracts
@@ -630,10 +644,10 @@ const ClientDashboard = () => {
                     textTransform: 'none',
                     fontWeight: 600,
                     py: 1.1,
-                    borderRadius: '8px',
-                    borderColor: 'rgba(148,163,184,0.16)',
-                    color: '#F1F5F9',
-                    '&:hover': { borderColor: '#6EE7B7', bgcolor: 'rgba(110,231,183,0.08)' },
+                    borderRadius: '12px',
+                    borderColor: 'var(--km-border)',
+                    color: 'var(--km-text)',
+                    '&:hover': { borderColor: 'var(--km-accent-2)' },
                   }}
                 >
                   Open Wallet & Ledger

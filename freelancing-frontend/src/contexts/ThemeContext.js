@@ -29,11 +29,15 @@ const ThemeProvider = ({ children }) => {
   };
 
   useEffect(() => {
-    localStorage.setItem('theme', isDarkMode ? 'dark' : 'light');
+    const mode = isDarkMode ? 'dark' : 'light';
+    localStorage.setItem('theme', mode);
+    document.documentElement.setAttribute('data-theme', mode);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', isDarkMode ? '#100E17' : '#F4F5FA');
   }, [isDarkMode]);
 
   return (
-    <ThemeContext.Provider value={{ isDarkMode, toggleTheme }}>
+    <ThemeContext.Provider value={{ isDarkMode, mode: isDarkMode ? 'dark' : 'light', toggleTheme }}>
       <MuiThemeProvider theme={theme}>
         <CssBaseline />
         {children}

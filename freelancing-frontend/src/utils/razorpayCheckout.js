@@ -26,7 +26,7 @@ function openRazorpayCheckout(order, description, verifyFn) {
       amount: Math.round(Number(order.amount) * 100),
       currency: order.currency || 'INR',
       order_id: order.orderId,
-      name: 'Freelancer Marketplace',
+      name: 'Kaamly',
       description,
       handler: async (response) => {
         try {

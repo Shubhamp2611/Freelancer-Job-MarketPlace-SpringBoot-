@@ -27,13 +27,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 // Dark theme constants (matching the design system)
 const DARK = {
-  bg: '#0A0A0F',
-  paper: '#111118',
-  surface: '#16161F',
-  border: 'rgba(148,163,184,0.08)',
-  text: '#F1F5F9',
-  muted: '#475569',
-  subtle: '#94A3B8',
+  bg: 'var(--km-bg)',
+  paper: 'var(--km-paper)',
+  surface: 'var(--km-surface)',
+  border: 'var(--km-border)',
+  text: 'var(--km-text)',
+  muted: 'var(--km-muted)',
+  subtle: 'var(--km-subtle)',
 };
 
 // FAQ data (merged from both versions)
@@ -105,12 +105,12 @@ const faqs = [
         a: 'We accept credit cards, debit cards, and bank transfers. Payments are processed securely through our payment gateway with industry-standard encryption.',
       },
       {
-        q: 'What fees does FreelanceHub charge?',
+        q: 'What fees does Kaamly charge?',
         a: 'We charge a 5% service fee on successful job completion. This helps us maintain the platform, provide 24/7 support, and ensure secure transactions. There are no hidden fees.',
       },
       {
         q: 'Can I work with freelancers internationally?',
-        a: 'Yes! FreelanceHub connects clients and freelancers from around the world. We handle currency conversion and international payments seamlessly.',
+        a: 'Yes! Kaamly connects clients and freelancers from around the world. We handle currency conversion and international payments seamlessly.',
       },
     ],
   },
@@ -144,7 +144,7 @@ const faqs = [
       },
       {
         q: 'How do I contact support?',
-        a: 'You can reach us via email at support@freelancehub.com, through the chat widget, or by phone at +1 (888) 123-4567. Our team is available 24/7.',
+        a: 'You can reach us via email at support@kaamly.in, through the chat widget, or by phone at +1 (888) 123-4567. Our team is available 24/7.',
       },
     ],
   },
@@ -475,7 +475,7 @@ const HelpPage = () => {
                 <Button 
                   variant="contained" 
                   startIcon={<Email />}
-                  href="mailto:support@freelancehub.com"
+                  href="mailto:support@kaamly.in"
                   sx={{ 
                     py: 1.5, 
                     px: 3, 

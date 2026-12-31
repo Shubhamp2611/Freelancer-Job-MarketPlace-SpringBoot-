@@ -35,13 +35,13 @@ import { Link } from 'react-router-dom';
 
 // Dark theme constants
 const DARK = {
-  bg: '#0A0A0F',
-  paper: '#111118',
-  surface: '#16161F',
-  border: 'rgba(148,163,184,0.08)',
-  text: '#F1F5F9',
-  muted: '#475569',
-  subtle: '#94A3B8',
+  bg: 'var(--km-bg)',
+  paper: 'var(--km-paper)',
+  surface: 'var(--km-surface)',
+  border: 'var(--km-border)',
+  text: 'var(--km-text)',
+  muted: 'var(--km-muted)',
+  subtle: 'var(--km-subtle)',
 };
 
 const Footer = () => {
@@ -134,8 +134,8 @@ const Footer = () => {
     { 
       icon: <Email />, 
       label: 'Email Support', 
-      value: 'support@freelancehub.com',
-      href: 'mailto:support@freelancehub.com'
+      value: 'support@kaamly.in',
+      href: 'mailto:support@kaamly.in'
     },
     { 
       icon: <Phone />, 
@@ -223,7 +223,7 @@ const Footer = () => {
                   WebkitTextFillColor: 'transparent',
                   letterSpacing: '-0.02em',
                 }}>
-                  FreelanceHub
+                  Kaamly
                 </Typography>
               </Box>
               
@@ -479,7 +479,7 @@ const Footer = () => {
           }}>
             <Box>
               <Typography variant="body2" sx={{ color: isDarkMode ? DARK.muted : '#999', fontSize: '0.85rem' }}>
-                © {currentYear} FreelanceHub. All rights reserved.
+                © {currentYear} Kaamly. All rights reserved.
               </Typography>
               <Typography 
                 variant="caption" 

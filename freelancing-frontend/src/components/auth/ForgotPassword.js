@@ -27,13 +27,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 // Dark theme constants (matching the design system)
 const DARK = {
-  bg: '#0A0A0F',
-  paper: '#111118',
-  surface: '#16161F',
-  border: 'rgba(148,163,184,0.08)',
-  text: '#F1F5F9',
-  muted: '#475569',
-  subtle: '#94A3B8',
+  bg: 'var(--km-bg)',
+  paper: 'var(--km-paper)',
+  surface: 'var(--km-surface)',
+  border: 'var(--km-border)',
+  text: 'var(--km-text)',
+  muted: 'var(--km-muted)',
+  subtle: 'var(--km-subtle)',
 };
 
 // Input field styling (consistent with Login/Register)
@@ -197,7 +197,7 @@ const ForgotPassword = () => {
                   WebkitTextFillColor: 'transparent',
                   letterSpacing: '-0.02em',
                 }}>
-                  FreelanceHub
+                  Kaamly
                 </Typography>
               </Box>
             </motion.div>

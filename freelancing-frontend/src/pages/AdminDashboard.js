@@ -29,11 +29,11 @@ import { adminAPI } from '../api/adminAPI';
 import { jobAPI } from '../api/jobAPI';
 
 const DARK = {
-  bg: '#0A0A0F',
-  paper: '#111118',
-  border: 'rgba(148,163,184,0.12)',
-  text: '#F1F5F9',
-  subtle: '#94A3B8',
+  bg: 'var(--km-bg)',
+  paper: 'var(--km-paper)',
+  border: 'var(--km-border)',
+  text: 'var(--km-text)',
+  subtle: 'var(--km-subtle)',
 };
 
 const StatCard = ({ icon, value, label, color }) => (

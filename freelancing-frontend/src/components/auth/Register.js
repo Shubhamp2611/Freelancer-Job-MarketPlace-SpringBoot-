@@ -63,7 +63,7 @@ const ROLES = [
 // Input field styling
 const inputSx = {
   '& .MuiOutlinedInput-root': {
-    background: '#16161F',
+    background: 'var(--km-surface)',
     borderRadius: '12px',
     '& fieldset': { 
       borderColor: 'rgba(148,163,184,0.1)' 
@@ -76,7 +76,7 @@ const inputSx = {
     },
   },
   '& input': { 
-    color: '#F1F5F9', 
+    color: 'var(--km-text)', 
     py: 1.5, 
     fontSize: '0.9rem',
     '&::placeholder': {
@@ -93,7 +93,7 @@ const inputSx = {
 };
 
 const labelSx = {
-  color: '#94A3B8',
+  color: 'var(--km-subtle)',
   fontWeight: 700,
   letterSpacing: '0.05em',
   textTransform: 'uppercase',
@@ -194,7 +194,7 @@ const Register = () => {
   return (
     <Box sx={{ 
       minHeight: '100vh', 
-      background: '#0A0A0F', 
+      background: 'var(--km-bg)', 
       display: 'flex', 
       alignItems: 'center', 
       position: 'relative', 
@@ -260,12 +260,12 @@ const Register = () => {
                     content: '""',
                     position: 'absolute',
                     inset: 1,
-                    background: 'linear-gradient(135deg, #6EE7B7, #818CF8)',
+                    background: 'var(--km-cta-bg)',
                     borderRadius: '12px',
                     opacity: 0.3,
                   }
                 }}>
-                  <BoltRounded sx={{ fontSize: 26, color: '#0A0A0F', position: 'relative', zIndex: 1 }} />
+                  <BoltRounded sx={{ fontSize: 26, color: 'var(--km-accent-contrast)', position: 'relative', zIndex: 1 }} />
                 </Box>
                 <Typography sx={{ 
                   fontFamily: '"Sora", sans-serif', 
@@ -276,7 +276,7 @@ const Register = () => {
                   WebkitTextFillColor: 'transparent',
                   letterSpacing: '-0.02em',
                 }}>
-                  FreelanceHub
+                  Kaamly
                 </Typography>
               </Box>
             </motion.div>
@@ -286,7 +286,7 @@ const Register = () => {
               sx={{ 
                 fontFamily: '"Sora", sans-serif', 
                 fontWeight: 800, 
-                color: '#F1F5F9', 
+                color: 'var(--km-text)', 
                 mb: 1, 
                 letterSpacing: '-0.03em' 
               }}
@@ -294,7 +294,7 @@ const Register = () => {
               Create your account
             </Typography>
             <Typography sx={{ color: '#475569', fontSize: '0.95rem' }}>
-              Join thousands of professionals on FreelanceHub
+              Join thousands of professionals on Kaamly
             </Typography>
           </Box>
 
@@ -337,7 +337,7 @@ const Register = () => {
 
           {/* Main Card */}
           <Box sx={{ 
-            background: '#111118', 
+            background: 'var(--km-paper)', 
             border: '1px solid rgba(148,163,184,0.08)', 
             borderRadius: '24px', 
             p: { xs: 3, sm: 4 },
@@ -373,8 +373,8 @@ const Register = () => {
                   exit={{ opacity: 0, x: -20 }}
                   transition={{ duration: 0.3 }}
                 >
-                  <Typography sx={{ color: '#94A3B8', mb: 3, fontSize: '0.95rem' }}>
-                    How do you want to use FreelanceHub?
+                  <Typography sx={{ color: 'var(--km-subtle)', mb: 3, fontSize: '0.95rem' }}>
+                    How do you want to use Kaamly?
                   </Typography>
                   
                   <Grid container spacing={2} sx={{ mb: 4 }}>
@@ -420,7 +420,7 @@ const Register = () => {
                               sx={{ 
                                 fontFamily: '"Sora", sans-serif', 
                                 fontWeight: 700, 
-                                color: '#F1F5F9', 
+                                color: 'var(--km-text)', 
                                 fontSize: '1rem',
                                 mb: 0.5 
                               }}
@@ -447,8 +447,8 @@ const Register = () => {
                       fontSize: '0.95rem',
                       fontWeight: 700,
                       borderRadius: '12px',
-                      background: selectedRole?.gradient || 'linear-gradient(135deg, #6EE7B7, #818CF8)',
-                      color: '#0A0A0F',
+                      background: selectedRole?.gradient || 'var(--km-cta-bg)',
+                      color: 'var(--km-accent-contrast)',
                       textTransform: 'none',
                       '&:hover': {
                         background: selectedRole?.gradient?.replace('135deg', '225deg') || 'linear-gradient(225deg, #6EE7B7, #818CF8)',
@@ -527,7 +527,7 @@ const Register = () => {
                         fontWeight: 700,
                         borderRadius: '12px',
                         borderColor: 'rgba(148,163,184,0.15)',
-                        color: '#94A3B8',
+                        color: 'var(--km-subtle)',
                         '&:hover': {
                           borderColor: 'rgba(148,163,184,0.3)',
                           background: 'transparent',
@@ -546,8 +546,8 @@ const Register = () => {
                         fontSize: '0.95rem',
                         fontWeight: 700,
                         borderRadius: '12px',
-                        background: 'linear-gradient(135deg, #6EE7B7, #818CF8)',
-                        color: '#0A0A0F',
+                        background: 'var(--km-cta-bg)',
+                        color: 'var(--km-accent-contrast)',
                         '&:hover': {
                           background: 'linear-gradient(225deg, #6EE7B7, #818CF8)',
                         },
@@ -661,7 +661,7 @@ const Register = () => {
                           fontWeight: 700,
                           borderRadius: '12px',
                           borderColor: 'rgba(148,163,184,0.15)',
-                          color: '#94A3B8',
+                          color: 'var(--km-subtle)',
                           '&:hover': {
                             borderColor: 'rgba(148,163,184,0.3)',
                             background: 'transparent',
@@ -680,15 +680,15 @@ const Register = () => {
                           fontSize: '0.95rem',
                           fontWeight: 700,
                           borderRadius: '12px',
-                          background: 'linear-gradient(135deg, #6EE7B7, #818CF8)',
-                          color: '#0A0A0F',
+                          background: 'var(--km-cta-bg)',
+                          color: 'var(--km-accent-contrast)',
                           '&:hover': {
                             background: 'linear-gradient(225deg, #6EE7B7, #818CF8)',
                           },
                         }}
                       >
                         {registerMutation.isPending ? (
-                          <CircularProgress size={20} sx={{ color: '#0A0A0F' }} />
+                          <CircularProgress size={20} sx={{ color: 'var(--km-accent-contrast)' }} />
                         ) : (
                           'Create Account'
                         )}

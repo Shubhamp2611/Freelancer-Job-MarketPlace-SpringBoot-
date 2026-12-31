@@ -297,7 +297,7 @@ const ContractDetails = () => {
         <ContractChat contractId={id} currentUserId={user.id} />
 
         {/* Actions based on role and status */}
-        <Box sx={{ mt: 4, p: 3, bgcolor: '#16161F', border: '1px solid rgba(148,163,184,0.10)', borderRadius: 2 }}>
+        <Box sx={{ mt: 4, p: 3, bgcolor: 'var(--km-surface)', border: '1px solid var(--km-border)', borderRadius: 2 }}>
           <Typography variant="h6" gutterBottom>
             Contract Actions
           </Typography>
