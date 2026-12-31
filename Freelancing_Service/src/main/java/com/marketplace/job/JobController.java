@@ -10,10 +10,14 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/jobs")
 public class JobController {
+
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("createdAt", "budget", "deadline");
+    private static final int MAX_PAGE_SIZE = 50;
 
     private final JobService jobService;
     private final SecurityUtil securityUtil;  // use securityUtil
@@ -107,17 +111,21 @@ public class JobController {
         
         Sort.Direction sortDirection = direction.equalsIgnoreCase("ASC") ? 
                 Sort.Direction.ASC : Sort.Direction.DESC;
+        String safeSortBy = ALLOWED_SORT_FIELDS.contains(sortBy) ? sortBy : "createdAt";
+        int safeSize = Math.max(1, Math.min(size, MAX_PAGE_SIZE));
+        int safePage = Math.max(0, page);
         
-        Pageable pageable = PageRequest.of(page, size, Sort.by(sortDirection, sortBy));
+        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(sortDirection, safeSortBy));
         
         keyword = keyword != null ? keyword : "";
         Page<JobResponseDTO> jobs = jobService.searchJobs(keyword, type, minBudget, maxBudget, pageable);
         return ResponseEntity.ok(jobs);
     }
 
-    //GET: Recommend freelancers for a job
+    //GET: Recommend freelancers for a job (owner only)
     @GetMapping("/{jobId}/recommended-freelancers")
     public ResponseEntity<List<FreelancerMatchDTO>> recommendFreelancers(@PathVariable Long jobId) {
-        return ResponseEntity.ok(jobService.recommendFreelancers(jobId));
+        Long clientId = securityUtil.getCurrentUserId();
+        return ResponseEntity.ok(jobService.recommendFreelancers(jobId, clientId));
     }
 }

@@ -356,6 +356,9 @@ public class PaymentService {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new RuntimeException("Withdrawal amount must be positive");
         }
+        if (amount.scale() > 2) {
+            throw new RuntimeException("Withdrawal amount cannot have more than 2 decimal places");
+        }
         String key = (idempotencyKey != null && !idempotencyKey.isBlank())
                 ? idempotencyKey
                 : "withdraw-" + freelancerId + "-" + System.currentTimeMillis();

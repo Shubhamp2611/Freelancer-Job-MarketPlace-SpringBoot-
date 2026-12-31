@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.marketplace.contract.Contract;
 import com.marketplace.contract.ContractRepository;
 import com.marketplace.contract.ContractResponseDTO;
 import com.marketplace.contract.ContractService;
@@ -51,24 +50,21 @@ public class AdminController {
         Map<String, Object> stats = new LinkedHashMap<>();
         stats.put("totalUsers", userRepository.count());
         stats.put("totalJobs", jobRepository.count());
-        stats.put("openJobs", jobRepository.findByStatus(JobStatus.OPEN).size());
+        stats.put("openJobs", jobRepository.countByStatus(JobStatus.OPEN));
         stats.put("totalProposals", proposalRepository.count());
         stats.put("totalContracts", contractRepository.count());
-        stats.put("activeContracts", contractRepository.findByStatus(ContractStatus.ACTIVE).size());
+        stats.put("activeContracts", contractRepository.countByStatus(ContractStatus.ACTIVE));
         return ResponseEntity.ok(stats);
     }
 
     @GetMapping("/financials")
     public ResponseEntity<Map<String, Object>> getFinancialReport() {
-        List<Contract> contracts = contractRepository.findAll();
-        BigDecimal totalValue = contracts.stream()
-                .map(c -> c.getTotalAmount() != null ? c.getTotalAmount() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        long fundedCount = contracts.stream().filter(c -> Boolean.TRUE.equals(c.getEscrowFunded())).count();
-        long completedCount = contracts.stream().filter(c -> c.getStatus() == ContractStatus.COMPLETED).count();
+        BigDecimal totalValue = contractRepository.sumTotalContractValue();
+        long fundedCount = contractRepository.countByEscrowFundedTrue();
+        long completedCount = contractRepository.countByStatus(ContractStatus.COMPLETED);
 
         Map<String, Object> report = new LinkedHashMap<>();
-        report.put("totalContractValue", totalValue);
+        report.put("totalContractValue", totalValue != null ? totalValue : BigDecimal.ZERO);
         report.put("escrowFundedCount", fundedCount);
         report.put("completedContracts", completedCount);
         return ResponseEntity.ok(report);

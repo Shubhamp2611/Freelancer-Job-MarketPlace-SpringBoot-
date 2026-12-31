@@ -56,4 +56,10 @@ public interface ContractRepository extends JpaRepository<Contract, Long> {
 
     @Query("SELECT COUNT(c) FROM Contract c WHERE c.createdAt >= :date")
     Long countByCreatedAtAfter(@Param("date") LocalDateTime date);
+
+    @Query("SELECT COALESCE(SUM(c.totalAmount), 0) FROM Contract c")
+    java.math.BigDecimal sumTotalContractValue();
+
+    @Query("SELECT COUNT(c) FROM Contract c WHERE c.escrowFunded = true")
+    Long countByEscrowFundedTrue();
 }

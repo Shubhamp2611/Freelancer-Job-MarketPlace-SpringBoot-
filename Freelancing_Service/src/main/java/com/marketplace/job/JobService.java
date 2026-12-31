@@ -162,10 +162,13 @@ public class JobService {
 		return jobs.map(this::convertToDTO);
 	}
 
-	// Recommend freelancers for a job with an explainable score
-	public List<FreelancerMatchDTO> recommendFreelancers(Long jobId) {
+	// Recommend freelancers for a job with an explainable score (owner only)
+	public List<FreelancerMatchDTO> recommendFreelancers(Long jobId, Long clientId) {
 		Job job = jobRepository.findById(jobId)
 				.orElseThrow(() -> new RuntimeException("Job not found"));
+		if (!job.getClient().getId().equals(clientId)) {
+			throw new AccessDeniedException("You can only view recommendations for your own jobs");
+		}
 
 		Set<String> jobTokens = Arrays.stream(
 						((job.getSkillsRequired() != null ? job.getSkillsRequired() : "") + " " + job.getTitle())
