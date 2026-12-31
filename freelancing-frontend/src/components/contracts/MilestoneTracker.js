@@ -25,7 +25,7 @@ import { contractAPI } from '../../api/contractAPI';
 import { payMilestoneEscrowWithRazorpay } from '../../utils/razorpayCheckout';
 import LoadingSpinner from '../common/LoadingSpinner';
 
-const MilestoneTracker = ({ contractId, userRole, contractEscrowFunded = false, onUpdated }) => {
+const MilestoneTracker = ({ contractId, userRole, contractEscrowFunded = false, onUpdated, onMilestonesLoaded }) => {
   const [inputs, setInputs] = React.useState({});
   const [fundingId, setFundingId] = React.useState(null);
   const [actionError, setActionError] = React.useState('');
@@ -127,6 +127,12 @@ const MilestoneTracker = ({ contractId, userRole, contractEscrowFunded = false, 
         return 'default';
     }
   };
+
+  React.useEffect(() => {
+    if (onMilestonesLoaded && Array.isArray(milestones?.data)) {
+      onMilestonesLoaded(milestones.data);
+    }
+  }, [milestones, onMilestonesLoaded]);
 
   if (isLoading) return <LoadingSpinner message="Loading milestones..." />;
   if (error) return <Alert severity="error" sx={{ mb: 3 }}>Error loading milestones</Alert>;

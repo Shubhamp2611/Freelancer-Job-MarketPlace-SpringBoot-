@@ -96,6 +96,15 @@ public class PaymentService {
         if (Boolean.TRUE.equals(contract.getEscrowFunded())) {
             throw new RuntimeException("Escrow is already funded");
         }
+        boolean hasFundedOrCancelledMilestone = milestoneRepository
+                .findByContractOrderBySequenceAsc(contract)
+                .stream()
+                .anyMatch(m -> Boolean.TRUE.equals(m.getEscrowFunded())
+                        || m.getStatus() == MilestoneStatus.CANCELLED);
+        if (hasFundedOrCancelledMilestone) {
+            throw new IllegalStateException(
+                    "Cannot fund full contract escrow when a milestone is already funded or cancelled. Fund remaining milestones individually.");
+        }
 
         String initKey = "escrow-init-" + contractId;
         LedgerEntry entry = ledgerRepository.findByIdempotencyKey(initKey).orElseGet(() -> {

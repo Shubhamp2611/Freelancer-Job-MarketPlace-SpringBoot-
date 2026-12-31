@@ -15,7 +15,7 @@ public class JobRequestDTO {
 	@Size(min = 5, max = 200,  message = "Title must be between 5 and 200 characters")
 	private String title;
 	
-	@NotBlank(message = "Title is required")
+	@NotBlank(message = "Description is required")
 	@Size(min = 20, max = 5000,  message = "description must be between 20 and 5000 characters")
 	private String description;
 	

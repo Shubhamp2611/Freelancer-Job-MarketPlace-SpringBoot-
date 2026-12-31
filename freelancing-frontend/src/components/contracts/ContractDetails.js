@@ -53,6 +53,7 @@ const ContractDetails = () => {
   const [disputeDialogOpen, setDisputeDialogOpen] = useState(false);
   const [disputeReason, setDisputeReason] = useState('');
   const [disputing, setDisputing] = useState(false);
+  const [hasPartialOrCancelledMilestone, setHasPartialOrCancelledMilestone] = useState(false);
   
   let user = {};
   try {
@@ -62,21 +63,27 @@ const ContractDetails = () => {
   }
 
   useEffect(() => {
-    fetchContractDetails();
+    fetchContractDetails(true);
   }, [id]);
 
-  const fetchContractDetails = async () => {
+  const fetchContractDetails = async (showSpinner = false) => {
     try {
-      setLoading(true);
+      if (showSpinner) setLoading(true);
       const response = await contractAPI.getContractById(id);
       setContract(response.data);
     } catch (err) {
       setError('Failed to fetch contract details');
       console.error('Error:', err);
     } finally {
-      setLoading(false);
+      if (showSpinner) setLoading(false);
     }
   };
+
+  const handleMilestonesLoaded = React.useCallback((rows) => {
+    setHasPartialOrCancelledMilestone(
+      rows.some((m) => m.escrowFunded || m.status === 'CANCELLED')
+    );
+  }, []);
 
   const handleFundEscrow = async () => {
     try {
@@ -176,7 +183,16 @@ const ContractDetails = () => {
 
   const isClient = user.role === 'CLIENT' && user.id === contract.clientId;
   const isFreelancer = user.role === 'FREELANCER' && user.id === contract.freelancerId;
-  const canFund = isClient && contract.status === 'ACTIVE' && !contract.escrowFunded;
+  const canFund =
+    isClient &&
+    contract.status === 'ACTIVE' &&
+    !contract.escrowFunded &&
+    !hasPartialOrCancelledMilestone;
+  const showPartialEscrowNote =
+    isClient &&
+    contract.status === 'ACTIVE' &&
+    !contract.escrowFunded &&
+    hasPartialOrCancelledMilestone;
   const canComplete = isClient && contract.status === 'ACTIVE' && contract.escrowFunded;
   const canStartWork = isFreelancer && contract.status === 'ACTIVE' && contract.escrowFunded;
 
@@ -290,7 +306,8 @@ const ContractDetails = () => {
           contractId={id}
           userRole={user.role}
           contractEscrowFunded={contract.escrowFunded}
-          onUpdated={fetchContractDetails}
+          onUpdated={() => fetchContractDetails(false)}
+          onMilestonesLoaded={handleMilestonesLoaded}
         />
 
         {/* Real-time STOMP Contract Chat */}
@@ -304,6 +321,12 @@ const ContractDetails = () => {
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
           {success && <Alert severity="success" sx={{ mb: 2 }}>{success}</Alert>}
           
+          {showPartialEscrowNote && (
+            <Alert severity="info" sx={{ mb: 2 }}>
+              One or more milestones are already funded or cancelled. Fund any remaining milestones individually in the Milestones section above.
+            </Alert>
+          )}
+
           {canFund && (
             <Box sx={{ mb: 2 }}>
               <Alert severity="info" sx={{ mb: 2 }}>

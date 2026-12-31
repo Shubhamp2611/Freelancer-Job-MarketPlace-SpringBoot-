@@ -175,6 +175,11 @@ class MilestoneEscrowTest {
                 .count();
         assertEquals(1, m1CompletedHolds);
 
+        // Full-contract escrow must be rejected once any milestone is funded
+        mockMvc.perform(post("/api/payments/escrow/" + contractId)
+                        .header("Authorization", "Bearer " + clientToken))
+                .andExpect(status().isBadRequest());
+
         // Unfunded M2 cannot be submitted
         mockMvc.perform(put("/api/contracts/milestones/" + m2Id + "/submit")
                         .header("Authorization", "Bearer " + flToken)
