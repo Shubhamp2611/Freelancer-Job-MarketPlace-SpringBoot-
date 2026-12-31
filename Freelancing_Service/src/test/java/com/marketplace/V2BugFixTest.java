@@ -25,7 +25,7 @@ class V2BugFixTest {
 
     @Test
     void resetPasswordRejectsPasswordsShorterThanEightChars() {
-        AuthService authService = new AuthService(null, null, null, null, null, null);
+        AuthService authService = new AuthService(null, null, null, null, null, null, null);
 
         RuntimeException ex = assertThrows(RuntimeException.class, () -> authService.resetPassword("tok", "1234567"));
         assertTrue(ex.getMessage().contains("at least 8 characters"));

@@ -1,12 +1,17 @@
 package com.marketplace.auth;
 
 import jakarta.transaction.Transactional;  // Add this import
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.UUID;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import com.marketplace.outbox.OutboxEvent;
+import com.marketplace.outbox.OutboxEventRepository;
 import com.marketplace.security.JwtUtil;
 import com.marketplace.user.Role;
 import com.marketplace.user.User;
@@ -22,6 +27,7 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final EmailVerificationTokenRepository emailVerificationTokenRepository;
+    private final OutboxEventRepository outboxEventRepository;
 
     private final long REFRESH_TOKEN_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
@@ -30,13 +36,15 @@ public class AuthService {
                        JwtUtil jwtUtil,
                        RefreshTokenRepository refreshTokenRepository,
                        PasswordResetTokenRepository passwordResetTokenRepository,
-                       EmailVerificationTokenRepository emailVerificationTokenRepository) {
+                       EmailVerificationTokenRepository emailVerificationTokenRepository,
+                       OutboxEventRepository outboxEventRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.emailVerificationTokenRepository = emailVerificationTokenRepository;
+        this.outboxEventRepository = outboxEventRepository;
     }
 
     @Transactional  // Add to each method
@@ -67,6 +75,9 @@ public class AuthService {
         verification.setExpiryDate(Instant.now().plusMillis(24 * 60 * 60 * 1000L));
         emailVerificationTokenRepository.save(verification);
 
+        enqueueOutbox("EMAIL_VERIFICATION", user.getEmail(), "Verify your email address",
+                "verificationToken=" + verification.getToken());
+
         return generateTokens(user);
     }
 
@@ -84,7 +95,8 @@ public class AuthService {
 
     @Transactional  // Add to each method
     public AuthResponse refreshToken(String refreshToken) {
-        RefreshToken tokenEntity = refreshTokenRepository.findByToken(refreshToken)
+        String raw = refreshToken != null ? refreshToken.trim() : "";
+        RefreshToken tokenEntity = refreshTokenRepository.findByToken(sha256Hex(raw))
                 .orElseThrow(() -> new RuntimeException("Refresh token not found"));
 
         if (tokenEntity.getExpiryDate().isBefore(Instant.now())) {
@@ -92,24 +104,44 @@ public class AuthService {
             throw new RuntimeException("Refresh token expired");
         }
 
-        String newAccessToken = jwtUtil.generateToken(tokenEntity.getUser().getEmail());
-        return new AuthResponse(newAccessToken, refreshToken, tokenEntity.getUser().getEmail());
+        // Rotate refresh token on every use so stolen tokens cannot be reused indefinitely
+        User user = tokenEntity.getUser();
+        refreshTokenRepository.delete(tokenEntity);
+        return generateTokens(user);
     }
 
     @Transactional  // Add to each method
     private AuthResponse generateTokens(User user) {
         String accessToken = jwtUtil.generateToken(user.getEmail());
+        String rawRefreshToken = UUID.randomUUID().toString();
 
-        // create refresh token
+        // Store only SHA-256 hash so a read-only DB leak cannot hijack live sessions;
+        // keep existing rows so multiple devices can stay logged in simultaneously.
         RefreshToken refreshToken = new RefreshToken();
         refreshToken.setUser(user);
-        refreshToken.setToken(UUID.randomUUID().toString());
+        refreshToken.setToken(sha256Hex(rawRefreshToken));
         refreshToken.setExpiryDate(Instant.now().plusMillis(REFRESH_TOKEN_DURATION_MS));
-
-        refreshTokenRepository.deleteByUser(user); // remove old token
         refreshTokenRepository.save(refreshToken);
 
-        return new AuthResponse(accessToken, refreshToken.getToken(), user.getEmail());
+        return new AuthResponse(accessToken, rawRefreshToken, user.getEmail());
+    }
+
+    public static String sha256Hex(String value) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(md.digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+
+    private void enqueueOutbox(String eventType, String recipient, String subject, String payload) {
+        OutboxEvent event = new OutboxEvent();
+        event.setEventType(eventType);
+        event.setRecipient(recipient);
+        event.setSubject(subject);
+        event.setPayload(payload);
+        outboxEventRepository.save(event);
     }
 
     public String createPasswordResetToken(String email) {
@@ -120,6 +152,8 @@ public class AuthService {
                     resetToken.setToken(UUID.randomUUID().toString());
                     resetToken.setExpiryDate(Instant.now().plusMillis(30 * 60 * 1000L)); // 30 minutes
                     passwordResetTokenRepository.save(resetToken);
+                    enqueueOutbox("PASSWORD_RESET", user.getEmail(), "Reset your password",
+                            "resetToken=" + resetToken.getToken());
                     return resetToken.getToken();
                 })
                 .orElse(null); // Avoid revealing whether the account exists

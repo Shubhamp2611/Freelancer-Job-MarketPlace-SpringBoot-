@@ -254,8 +254,8 @@ class PostgresIntegrationTest {
                     .locations("classpath:db/migration")
                     .load();
             var result = flyway.migrate();
-            // V1 is baselined (skipped); V2, V3, V4, V5 are applied cleanly
-            assertEquals("5", result.targetSchemaVersion);
+            // V1 is baselined (skipped); V2-V6 are applied cleanly
+            assertEquals("6", result.targetSchemaVersion);
         }
     }
 }

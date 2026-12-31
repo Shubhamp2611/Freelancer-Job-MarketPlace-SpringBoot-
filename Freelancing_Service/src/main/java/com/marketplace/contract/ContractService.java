@@ -13,7 +13,7 @@ import com.marketplace.proposal.ProposalStatus;
 import com.marketplace.user.User;
 import com.marketplace.user.UserRepository;
 import jakarta.transaction.Transactional;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
@@ -34,7 +34,7 @@ public class ContractService {
     private final UserRepository userRepository;
     private final ContractMessageRepository messageRepository;
     private final LedgerEntryRepository ledgerRepository;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final ApplicationEventPublisher eventPublisher;
     
     public ContractService(ContractRepository contractRepository,
                           MilestoneRepository milestoneRepository,
@@ -43,7 +43,7 @@ public class ContractService {
                           UserRepository userRepository,
                           ContractMessageRepository messageRepository,
                           LedgerEntryRepository ledgerRepository,
-                          SimpMessagingTemplate messagingTemplate) {
+                          ApplicationEventPublisher eventPublisher) {
         this.contractRepository = contractRepository;
         this.milestoneRepository = milestoneRepository;
         this.proposalRepository = proposalRepository;
@@ -51,7 +51,7 @@ public class ContractService {
         this.userRepository = userRepository;
         this.messageRepository = messageRepository;
         this.ledgerRepository = ledgerRepository;
-        this.messagingTemplate = messagingTemplate;
+        this.eventPublisher = eventPublisher;
     }
     
     // Create contract from accepted proposal
@@ -500,7 +500,7 @@ public class ContractService {
         contractMessage.setMessage(message);
         
         ContractMessage saved = messageRepository.save(contractMessage);
-        messagingTemplate.convertAndSend("/topic/contracts/" + contractId + "/messages", saved);
+        eventPublisher.publishEvent(new ContractMessageEvent(contractId, saved));
     }
     
     // Get contract messages

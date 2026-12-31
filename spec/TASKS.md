@@ -86,10 +86,10 @@ After EVERY task: update `docs/EXPLAINER.md`, run the relevant check, and commit
 **REVIEW GATE V2.1 — human executes a live Razorpay Test Mode single-milestone payment & cancellation.**
 
 ## V2.2 — Production Hardening
-- [ ] **T-509 Auth hardening.** SHA-256 hash refresh tokens, support multi-device sessions + rotation (optional `HttpOnly` cookie).
-- [ ] **T-510 Transactional Outbox & `AFTER_COMMIT` chat.** Add `outbox_events` (`V6`) + `@Scheduled` email sender; move STOMP `convertAndSend` to `@TransactionalEventListener(AFTER_COMMIT)`.
-- [ ] **T-511 Object storage.** Swap local disk `uploads/` to pre-signed S3 / Cloudflare R2.
-- [ ] **T-512 Rate limiting & MDC logging.** Enforce `rate-limiting.*` properties via Bucket4j + add MDC `requestId` filter.
+- [x] **T-509 Auth hardening.** SHA-256 hash refresh tokens, support multi-device sessions + rotation (optional `HttpOnly` cookie deferred).
+- [x] **T-510 Transactional Outbox & `AFTER_COMMIT` chat.** Add `outbox_events` (`V6`) + `@Scheduled` `OutboxPublisher` (mail sender dependency deferred until approved); move STOMP `convertAndSend` to `@TransactionalEventListener(AFTER_COMMIT)`.
+- [ ] **T-511 Object storage.** Swap local disk `uploads/` to pre-signed S3 / Cloudflare R2. *(Deferred: requires cloud bucket choice & SDK dependency approval.)*
+- [x] **T-512 Rate limiting & MDC logging.** Enforce `rate-limiting.*` properties on auth POST endpoints (`RateLimitFilter`, `429` JSON; no Bucket4j dependency added) + add MDC `requestId` filter (`RequestIdFilter`).
 
 ## V2.3 — Scale & Remaining Real UI
 - [ ] **T-513 Search & matching at scale.** Postgres `tsvector` + GIN index for job search; single SQL aggregate query for `recommendFreelancers`.
