@@ -460,10 +460,10 @@ const Login = () => {
                     role: 'client', 
                     icon: <Person />, 
                     label: 'Client', 
-                    color: '#6EE7B7',
-                    bg: 'rgba(110,231,183,0.08)',
-                    border: 'rgba(110,231,183,0.2)',
-                    hoverColor: '#6EE7B7'
+                    color: 'var(--km-accent-2)',
+                    bg: 'rgba(13,148,136,0.10)',
+                    border: 'rgba(13,148,136,0.28)',
+                    hoverColor: 'var(--km-accent-2)'
                   },
                   { 
                     role: 'freelancer', 
