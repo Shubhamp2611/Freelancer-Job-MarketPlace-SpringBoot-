@@ -33,6 +33,7 @@ import {
 } from '@mui/icons-material';
 import { jobAPI } from '../../api/jobAPI';
 import { proposalAPI } from '../../api/proposalAPI';
+import { contractAPI } from '../../api/contractAPI';
 
 const JobDetails = () => {
   const { id } = useParams();
@@ -43,6 +44,7 @@ const JobDetails = () => {
   const [tabValue, setTabValue] = useState(0);
   const [proposals, setProposals] = useState([]);
   const [proposalsLoading, setProposalsLoading] = useState(false);
+  const [existingContract, setExistingContract] = useState(null);
   
   // Proposal submission state
   const [proposalData, setProposalData] = useState({
@@ -66,6 +68,12 @@ const JobDetails = () => {
     fetchJobDetails();
     if (user.role === 'CLIENT') {
       fetchProposals();
+      contractAPI.getMyContracts()
+        .then((res) => {
+          const match = (res.data || []).find((c) => String(c.jobId) === String(id));
+          setExistingContract(match || null);
+        })
+        .catch(() => setExistingContract(null));
     }
   }, [id, user.role]);
 
@@ -227,7 +235,7 @@ const JobDetails = () => {
           <Typography variant="h4">{job.title}</Typography>
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
             <Chip 
-              label={`$${job.budget}`} 
+              label={`₹${job.budget}`} 
               color="primary" 
               icon={<AttachMoney />}
               size="medium"
@@ -301,7 +309,7 @@ const JobDetails = () => {
                   Budget
                 </Typography>
                 <Typography variant="h6" color="primary">
-                  ${job.budget}
+                  ₹{job.budget}
                 </Typography>
               </Grid>
               <Grid item xs={12} md={6}>
@@ -382,7 +390,7 @@ const JobDetails = () => {
                             <TextField
                               fullWidth
                               type="number"
-                              label="Your Proposed Price ($)"
+                              label="Your Proposed Price (₹)"
                               value={proposalData.proposedPrice}
                               onChange={(e) => setProposalData({
                                 ...proposalData,
@@ -391,7 +399,7 @@ const JobDetails = () => {
                               margin="normal"
                               required
                               disabled={submittingProposal}
-                              helperText={`Client budget: $${job.budget}`}
+                              helperText={`Client budget: ₹${job.budget}`}
                               InputProps={{
                                 startAdornment: <AttachMoney sx={{ mr: 1, color: 'text.secondary' }} />,
                               }}
@@ -508,7 +516,7 @@ const JobDetails = () => {
                         
                         <Box sx={{ textAlign: 'right' }}>
                           <Chip 
-                            label={`$${proposal.proposedPrice}`} 
+                            label={`₹${proposal.proposedPrice}`} 
                             color="primary" 
                             sx={{ mr: 1, mb: 1 }}
                           />
@@ -559,14 +567,25 @@ const JobDetails = () => {
                               color="success" 
                               icon={<CheckCircle />}
                             />
-                            <Button
-                              variant="contained"
-                              size="small"
-                              startIcon={<Description />}
-                              onClick={() => openActionDialog(proposal, 'create-contract')}
-                            >
-                              Create Contract
-                            </Button>
+                            {existingContract ? (
+                              <Button
+                                variant="outlined"
+                                size="small"
+                                startIcon={<Description />}
+                                onClick={() => navigate(`/contracts/${existingContract.id}`)}
+                              >
+                                View Contract
+                              </Button>
+                            ) : (
+                              <Button
+                                variant="contained"
+                                size="small"
+                                startIcon={<Description />}
+                                onClick={() => openActionDialog(proposal, 'create-contract')}
+                              >
+                                Create Contract
+                              </Button>
+                            )}
                           </Box>
                         )}
                         

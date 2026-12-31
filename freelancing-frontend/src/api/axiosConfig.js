@@ -54,8 +54,12 @@ axiosInstance.interceptors.response.use(
             headers: { 'Content-Type': 'text/plain' },
           });
           const newToken = res.data?.accessToken || res.data?.token;
+          const newRefreshToken = res.data?.refreshToken;
           if (newToken) {
             localStorage.setItem('token', newToken);
+            if (newRefreshToken) {
+              localStorage.setItem('refreshToken', newRefreshToken);
+            }
             originalRequest.headers.Authorization = `Bearer ${newToken}`;
             return axiosInstance(originalRequest);
           }

@@ -27,13 +27,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 // Dark theme constants (matching the design system)
 const DARK = {
-  bg: '#0A0A0F',
-  paper: '#111118',
-  surface: '#16161F',
-  border: 'rgba(148,163,184,0.08)',
-  text: '#F1F5F9',
-  muted: '#475569',
-  subtle: '#94A3B8',
+  bg: 'var(--km-bg)',
+  paper: 'var(--km-paper)',
+  surface: 'var(--km-surface)',
+  border: 'var(--km-border)',
+  text: 'var(--km-text)',
+  muted: 'var(--km-muted)',
+  subtle: 'var(--km-subtle)',
 };
 
 // Input field styling (consistent with Login/Register)
@@ -186,18 +186,18 @@ const ForgotPassword = () => {
                     opacity: 0.3,
                   }
                 }}>
-                  <BoltRounded sx={{ fontSize: 26, color: '#0A0A0F', position: 'relative', zIndex: 1 }} />
+                  <BoltRounded sx={{ fontSize: 26, color: 'var(--km-accent-contrast)', position: 'relative', zIndex: 1 }} />
                 </Box>
                 <Typography sx={{ 
                   fontFamily: '"Sora", sans-serif', 
                   fontWeight: 800, 
                   fontSize: '1.6rem', 
-                  background: 'linear-gradient(135deg, #F1F5F9 30%, #6EE7B7 100%)',
+                  background: 'var(--km-cta-bg)',
                   WebkitBackgroundClip: 'text',
                   WebkitTextFillColor: 'transparent',
                   letterSpacing: '-0.02em',
                 }}>
-                  FreelanceHub
+                  Kaamly
                 </Typography>
               </Box>
             </motion.div>
@@ -484,7 +484,7 @@ const ForgotPassword = () => {
                   fontWeight: 600,
                   transition: 'color 0.2s ease',
                   '&:hover': { 
-                    color: '#6EE7B7' 
+                    color: 'var(--km-accent)' 
                   } 
                 }}
               >

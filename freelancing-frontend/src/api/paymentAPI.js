@@ -9,6 +9,12 @@ export const paymentAPI = {
   verifyEscrowPayment: (contractId, payload) =>
     axiosInstance.post(`/payments/escrow/${contractId}/verify`, payload),
 
+  createMilestoneEscrowPayment: (milestoneId) =>
+    axiosInstance.post(`/payments/escrow/milestones/${milestoneId}`),
+
+  verifyMilestoneEscrowPayment: (milestoneId, payload) =>
+    axiosInstance.post(`/payments/escrow/milestones/${milestoneId}/verify`, payload),
+
   // Approve & release milestone payment (delegates to ContractController)
   releaseMilestone: (contractId, milestoneId, feedback) =>
     axiosInstance.put(`/contracts/milestones/${milestoneId}/approve`, null, {

@@ -39,6 +39,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.marketplace.contract.ContractRepository;
 import com.marketplace.contract.ContractService;
+import com.marketplace.contract.MilestoneRepository;
 import com.marketplace.payment.LedgerEntry;
 import com.marketplace.payment.LedgerEntryRepository;
 import com.marketplace.payment.LedgerEntryType;
@@ -73,6 +74,9 @@ class RazorpayEscrowSecurityTest {
 
     @Autowired
     private ContractRepository contractRepository;
+
+    @Autowired
+    private MilestoneRepository milestoneRepository;
 
     @Autowired
     private LedgerEntryRepository ledgerRepository;
@@ -273,7 +277,7 @@ class RazorpayEscrowSecurityTest {
     @Test
     void missingRazorpayKeysFailClosedOutsideDev() {
         PaymentService nonDevService = new PaymentService(
-                ledgerRepository, contractRepository, contractService, userRepository, razorpayGateway,
+                ledgerRepository, contractRepository, milestoneRepository, contractService, userRepository, razorpayGateway,
                 objectMapper, new MockEnvironment(), transactionTemplate, "", "", "", "INR");
         assertThrows(IllegalStateException.class, () -> nonDevService.initiateEscrowPayment(1L, 1L));
         assertThrows(IllegalStateException.class, () -> nonDevService.verifyEscrowPayment(1L, 1L, "o", "p", "s"));

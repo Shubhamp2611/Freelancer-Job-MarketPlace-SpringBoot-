@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { ThemeProvider as MuiThemeProvider, createTheme } from '@mui/material';
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import { ThemeProvider as MuiThemeProvider, CssBaseline } from '@mui/material';
+import { getTheme } from '../theme';
 
 const ThemeContext = createContext();
 
@@ -13,94 +14,11 @@ export const useTheme = () => {
 
 const ThemeProvider = ({ children }) => {
   const [isDarkMode, setIsDarkMode] = useState(() => {
-    // Check localStorage for saved preference
     const savedTheme = localStorage.getItem('theme');
-    if (savedTheme) {
-      return savedTheme === 'dark';
-    }
-    // Check system preference
-    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return savedTheme ? savedTheme === 'dark' : true;
   });
 
-  const theme = createTheme({
-    palette: {
-      mode: isDarkMode ? 'dark' : 'light',
-      primary: {
-        main: '#1976d2',
-        light: '#42a5f5',
-        dark: '#1565c0',
-      },
-      secondary: {
-        main: '#dc004e',
-        light: '#f73378',
-        dark: '#9a0037',
-      },
-      background: {
-        default: isDarkMode ? '#121212' : '#f5f5f5',
-        paper: isDarkMode ? '#1e1e1e' : '#ffffff',
-      },
-      text: {
-        primary: isDarkMode ? '#ffffff' : '#000000',
-        secondary: isDarkMode ? '#b0bec5' : '#666666',
-      },
-      divider: isDarkMode ? '#424242' : '#e0e0e0',
-      success: {
-        main: '#4caf50',
-      },
-      warning: {
-        main: '#ff9800',
-      },
-      error: {
-        main: '#f44336',
-      },
-      info: {
-        main: '#2196f3',
-      },
-    },
-    typography: {
-      fontFamily: '"Roboto", "Helvetica", "Arial", sans-serif',
-      h4: {
-        fontWeight: 600,
-      },
-      h5: {
-        fontWeight: 600,
-      },
-    },
-    components: {
-      MuiButton: {
-        styleOverrides: {
-          root: {
-            textTransform: 'none',
-            borderRadius: 8,
-            fontWeight: 500,
-          },
-        },
-      },
-      MuiPaper: {
-        styleOverrides: {
-          root: {
-            borderRadius: 12,
-            backgroundImage: isDarkMode ? undefined : 'none',
-          },
-        },
-      },
-      MuiAppBar: {
-        styleOverrides: {
-          root: {
-            backgroundColor: isDarkMode ? '#1e1e1e' : '#ffffff',
-            color: isDarkMode ? '#ffffff' : '#000000',
-          },
-        },
-      },
-      MuiCard: {
-        styleOverrides: {
-          root: {
-            backgroundColor: isDarkMode ? '#1e1e1e' : '#ffffff',
-          },
-        },
-      },
-    },
-  });
+  const theme = useMemo(() => getTheme(isDarkMode ? 'dark' : 'light'), [isDarkMode]);
 
   const toggleTheme = () => {
     setIsDarkMode((prevMode) => {
@@ -111,18 +29,17 @@ const ThemeProvider = ({ children }) => {
   };
 
   useEffect(() => {
-    // Store preference in localStorage whenever it changes
-    localStorage.setItem('theme', isDarkMode ? 'dark' : 'light');
+    const mode = isDarkMode ? 'dark' : 'light';
+    localStorage.setItem('theme', mode);
+    document.documentElement.setAttribute('data-theme', mode);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', isDarkMode ? '#100E17' : '#F4F5FA');
   }, [isDarkMode]);
 
-  const value = {
-    isDarkMode,
-    toggleTheme,
-  };
-
   return (
-    <ThemeContext.Provider value={value}>
+    <ThemeContext.Provider value={{ isDarkMode, mode: isDarkMode ? 'dark' : 'light', toggleTheme }}>
       <MuiThemeProvider theme={theme}>
+        <CssBaseline />
         {children}
       </MuiThemeProvider>
     </ThemeContext.Provider>

@@ -22,10 +22,12 @@ import {
 } from '@mui/icons-material';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { contractAPI } from '../../api/contractAPI';
+import { payMilestoneEscrowWithRazorpay } from '../../utils/razorpayCheckout';
 import LoadingSpinner from '../common/LoadingSpinner';
 
-const MilestoneTracker = ({ contractId, userRole, onUpdated }) => {
+const MilestoneTracker = ({ contractId, userRole, contractEscrowFunded = false, onUpdated, onMilestonesLoaded }) => {
   const [inputs, setInputs] = React.useState({});
+  const [fundingId, setFundingId] = React.useState(null);
   const [actionError, setActionError] = React.useState('');
   const [actionSuccess, setActionSuccess] = React.useState('');
 
@@ -68,6 +70,27 @@ const MilestoneTracker = ({ contractId, userRole, onUpdated }) => {
     onError: (err) => handleError(err, 'Failed to request revision'),
   });
 
+  const cancelMilestoneMutation = useMutation({
+    mutationFn: ({ milestoneId, reason }) =>
+      contractAPI.cancelMilestone(milestoneId, reason),
+    onSuccess: () => handleSuccess('Milestone cancelled. Any funded balance was refunded.'),
+    onError: (err) => handleError(err, 'Failed to cancel milestone'),
+  });
+
+  const handleFundMilestone = async (milestone) => {
+    try {
+      setFundingId(milestone.id);
+      setActionError('');
+      setActionSuccess('');
+      await payMilestoneEscrowWithRazorpay(milestone.id, milestone.title);
+      handleSuccess(`Milestone "${milestone.title}" escrow funded.`);
+    } catch (err) {
+      handleError(err, 'Failed to fund milestone escrow');
+    } finally {
+      setFundingId(null);
+    }
+  };
+
   const setRowInput = (id, value) =>
     setInputs((prev) => ({ ...prev, [id]: value }));
 
@@ -105,14 +128,22 @@ const MilestoneTracker = ({ contractId, userRole, onUpdated }) => {
     }
   };
 
+  React.useEffect(() => {
+    if (onMilestonesLoaded && Array.isArray(milestones?.data)) {
+      onMilestonesLoaded(milestones.data);
+    }
+  }, [milestones, onMilestonesLoaded]);
+
   if (isLoading) return <LoadingSpinner message="Loading milestones..." />;
   if (error) return <Alert severity="error" sx={{ mb: 3 }}>Error loading milestones</Alert>;
 
   const rows = Array.isArray(milestones?.data) ? milestones.data : [];
   const busy =
+    fundingId !== null ||
     submitMilestoneMutation.isPending ||
     approveMilestoneMutation.isPending ||
-    requestRevisionMutation.isPending;
+    requestRevisionMutation.isPending ||
+    cancelMilestoneMutation.isPending;
 
   return (
     <Paper elevation={2} sx={{ p: 3, mb: 3 }}>
@@ -144,6 +175,9 @@ const MilestoneTracker = ({ contractId, userRole, onUpdated }) => {
                       size="small"
                       variant="outlined"
                     />
+                    {(milestone.escrowFunded || contractEscrowFunded) && (
+                      <Chip label="Funded" size="small" color="success" variant="outlined" />
+                    )}
                   </Box>
                 </StepLabel>
 
@@ -188,6 +222,43 @@ const MilestoneTracker = ({ contractId, userRole, onUpdated }) => {
                             }
                           >
                             {milestone.status === 'IN_PROGRESS' ? 'Submit for Review' : 'Submit Revision'}
+                          </Button>
+                        </>
+                      )}
+
+                    {userRole === 'CLIENT' &&
+                      (milestone.status === 'PENDING' || milestone.status === 'IN_PROGRESS') && (
+                        <>
+                          {!(milestone.escrowFunded || contractEscrowFunded) && (
+                            <Button
+                              variant="contained"
+                              size="small"
+                              disabled={busy}
+                              onClick={() => handleFundMilestone(milestone)}
+                            >
+                              {fundingId === milestone.id ? 'Opening...' : `Fund Milestone (₹${milestone.amount})`}
+                            </Button>
+                          )}
+                          <TextField
+                            size="small"
+                            placeholder="Cancel reason (optional)"
+                            value={value}
+                            onChange={(e) => setRowInput(milestone.id, e.target.value)}
+                            sx={{ flexGrow: 1, minWidth: 180 }}
+                          />
+                          <Button
+                            variant="outlined"
+                            color="error"
+                            size="small"
+                            disabled={busy}
+                            onClick={() =>
+                              cancelMilestoneMutation.mutate({
+                                milestoneId: milestone.id,
+                                reason: value.trim(),
+                              })
+                            }
+                          >
+                            Cancel
                           </Button>
                         </>
                       )}

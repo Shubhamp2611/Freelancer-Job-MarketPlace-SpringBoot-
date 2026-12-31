@@ -123,8 +123,9 @@ const ContractChat = ({ contractId, currentUserId }) => {
                     px: 1.5,
                     py: 0.75,
                     borderRadius: 2,
-                    bgcolor: isSystem ? 'grey.200' : isMine ? 'primary.main' : 'grey.100',
-                    color: isMine ? 'primary.contrastText' : 'text.primary',
+                    bgcolor: isSystem ? 'var(--km-surface-hover)' : isMine ? 'primary.main' : 'var(--km-surface)',
+                    color: isMine ? 'var(--km-accent-contrast)' : 'var(--km-text)',
+                    border: isMine ? 'none' : '1px solid var(--km-border)',
                     fontSize: '0.875rem',
                     fontStyle: isSystem ? 'italic' : 'normal',
                   }}

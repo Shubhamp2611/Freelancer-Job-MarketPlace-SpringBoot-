@@ -12,4 +12,5 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
     Optional<LedgerEntry> findByProviderReference(String providerReference);
     List<LedgerEntry> findByUserIdOrderByCreatedAtDesc(Long userId);
     List<LedgerEntry> findByContractIdOrderByCreatedAtAsc(Long contractId);
+    List<LedgerEntry> findByMilestoneIdOrderByCreatedAtAsc(Long milestoneId);
 }

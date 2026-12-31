@@ -109,7 +109,7 @@ const Logo = () => {
             content: '""',
             position: 'absolute',
             inset: 1,
-            background: 'linear-gradient(135deg, #6EE7B7, #818CF8)',
+            background: 'var(--km-cta-bg)',
             borderRadius: '8px',
             opacity: 0.3,
             transition: 'opacity 0.3s ease',
@@ -119,35 +119,35 @@ const Logo = () => {
           }
         }}
       >
-        <BoltRounded sx={{ fontSize: 20, color: '#0A0A0F', position: 'relative', zIndex: 1 }} />
+        <BoltRounded sx={{ fontSize: 20, color: 'var(--km-accent-contrast)', position: 'relative', zIndex: 1 }} />
       </Box>
       <Typography
         sx={{
           fontFamily: '"Sora", sans-serif',
           fontWeight: 800,
           fontSize: '1.1rem',
-          background: 'linear-gradient(135deg, #F1F5F9 30%, #6EE7B7 100%)',
+          background: 'var(--km-cta-bg)',
           WebkitBackgroundClip: 'text',
           WebkitTextFillColor: 'transparent',
           letterSpacing: '-0.02em',
           display: { xs: 'none', sm: 'block' },
         }}
       >
-        FreelanceHub
+        Kaamly
       </Typography>
       <Typography
         sx={{
           fontFamily: '"Sora", sans-serif',
           fontWeight: 800,
           fontSize: '1.1rem',
-          background: 'linear-gradient(135deg, #F1F5F9 30%, #6EE7B7 100%)',
+          background: 'var(--km-cta-bg)',
           WebkitBackgroundClip: 'text',
           WebkitTextFillColor: 'transparent',
           letterSpacing: '-0.02em',
           display: { xs: 'block', sm: 'none' },
         }}
       >
-        FH
+        KM
       </Typography>
     </Box>
   );
@@ -175,7 +175,7 @@ const Header = () => {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [messagesCount] = useState(3); // This would come from API
+  const [messagesCount] = useState(0);
 
   // Get initials from user name
   const getInitials = (name) => {
@@ -195,7 +195,7 @@ const Header = () => {
       CLIENT: '#6EE7B7',
       FREELANCER: '#818CF8'
     };
-    return colors[role] || '#94A3B8';
+    return colors[role] || 'var(--km-subtle)';
   };
 
   // Get role icon
@@ -226,7 +226,6 @@ const Header = () => {
       path: '/jobs', 
       icon: <WorkIcon />, 
       roles: ['FREELANCER'],
-      badge: '24',
       description: 'Browse available jobs'
     },
     { 
@@ -242,7 +241,6 @@ const Header = () => {
       path: '/my-proposals', 
       icon: <DescriptionIcon />, 
       roles: ['FREELANCER'],
-      badge: '3',
       description: 'Track your proposals'
     },
     { 
@@ -326,7 +324,7 @@ const Header = () => {
           read: true, 
           type: 'info',
           icon: <InfoIcon />,
-          color: '#94A3B8'
+          color: 'var(--km-subtle)'
         },
       ];
       
@@ -443,13 +441,13 @@ const Header = () => {
       height: '100%', 
       display: 'flex', 
       flexDirection: 'column',
-      bgcolor: '#0A0A0F',
+      bgcolor: 'var(--km-accent-contrast)',
     }}>
       <Box sx={{ p: 2.5 }}>
         <Logo />
       </Box>
       
-      <Divider sx={{ borderColor: 'rgba(148,163,184,0.06)' }} />
+      <Divider sx={{ borderColor: 'var(--km-border)' }} />
       
       {isAuthenticated && user && (
         <Box sx={{ 
@@ -464,7 +462,7 @@ const Header = () => {
               width: 40, 
               height: 40, 
               background: `linear-gradient(135deg, ${getRoleColor(user.role)}, ${getRoleColor(user.role)}80)`, 
-              color: '#0A0A0F', 
+              color: 'var(--km-accent-contrast)', 
               fontWeight: 700, 
               fontSize: '0.875rem' 
             }}
@@ -472,7 +470,7 @@ const Header = () => {
             {getInitials(user.name)}
           </Avatar>
           <Box>
-            <Typography variant="body2" sx={{ fontWeight: 700, color: '#F1F5F9' }}>
+            <Typography variant="body2" sx={{ fontWeight: 700, color: 'var(--km-text)' }}>
               {user.name}
             </Typography>
             <Typography variant="caption" sx={{ color: '#475569' }}>
@@ -507,13 +505,13 @@ const Header = () => {
                     background: 'rgba(110,231,183,0.12)',
                   },
                   '& .MuiListItemIcon-root': {
-                    color: '#6EE7B7',
+                    color: 'var(--km-accent)',
                   },
                 },
               }}
             >
               <ListItemIconDrawer sx={{ 
-                color: isActive(item.path) ? '#6EE7B7' : '#475569', 
+                color: isActive(item.path) ? 'var(--km-accent)' : 'var(--km-muted)', 
                 minWidth: 36 
               }}>
                 {item.icon}
@@ -524,7 +522,7 @@ const Header = () => {
                 primaryTypographyProps={{ 
                   fontSize: '0.875rem', 
                   fontWeight: isActive(item.path) ? 700 : 600,
-                  color: isActive(item.path) ? '#6EE7B7' : '#94A3B8'
+                  color: isActive(item.path) ? 'var(--km-accent)' : 'var(--km-subtle)'
                 }}
                 secondaryTypographyProps={{
                   fontSize: '0.7rem',
@@ -569,7 +567,7 @@ const Header = () => {
                 </ListItemIconDrawer>
                 <ListItemText 
                   primary="Profile" 
-                  primaryTypographyProps={{ fontSize: '0.875rem', color: '#94A3B8' }}
+                  primaryTypographyProps={{ fontSize: '0.875rem', color: 'var(--km-subtle)' }}
                 />
               </ListItemButton>
             </ListItem>
@@ -590,7 +588,7 @@ const Header = () => {
                 </ListItemIconDrawer>
                 <ListItemText 
                   primary="Settings" 
-                  primaryTypographyProps={{ fontSize: '0.875rem', color: '#94A3B8' }}
+                  primaryTypographyProps={{ fontSize: '0.875rem', color: 'var(--km-subtle)' }}
                 />
               </ListItemButton>
             </ListItem>
@@ -612,7 +610,7 @@ const Header = () => {
                 </ListItemIconDrawer>
                 <ListItemText 
                   primary={isDarkMode ? 'Light Mode' : 'Dark Mode'} 
-                  primaryTypographyProps={{ fontSize: '0.875rem', color: '#94A3B8' }}
+                  primaryTypographyProps={{ fontSize: '0.875rem', color: 'var(--km-subtle)' }}
                 />
               </ListItemButton>
             </ListItem>
@@ -644,8 +642,8 @@ const Header = () => {
               to="/login" 
               sx={{ 
                 mb: 1, 
-                color: '#94A3B8',
-                '&:hover': { color: '#F1F5F9' }
+                color: 'var(--km-subtle)',
+                '&:hover': { color: 'var(--km-text)' }
               }}
             >
               Sign In
@@ -656,8 +654,8 @@ const Header = () => {
               component={Link} 
               to="/register"
               sx={{
-                background: 'linear-gradient(135deg, #6EE7B7, #818CF8)',
-                color: '#0A0A0F',
+                background: 'var(--km-cta-bg)',
+                color: 'var(--km-accent-contrast)',
                 fontWeight: 600,
                 '&:hover': {
                   background: 'linear-gradient(135deg, #818CF8, #6EE7B7)',
@@ -708,8 +706,8 @@ const Header = () => {
                 <IconButton 
                   onClick={handleDrawerToggle}
                   sx={{ 
-                    color: '#94A3B8',
-                    '&:hover': { color: '#6EE7B7' }
+                    color: 'var(--km-subtle)',
+                    '&:hover': { color: 'var(--km-accent)' }
                   }}
                 >
                   <MenuIcon />
@@ -737,7 +735,7 @@ const Header = () => {
                     sx={{
                       display: 'flex',
                       alignItems: 'center',
-                      background: 'rgba(148,163,184,0.06)',
+                      background: 'var(--km-border)',
                       border: searchFocused 
                         ? '1px solid rgba(110,231,183,0.3)' 
                         : '1px solid rgba(148,163,184,0.1)',
@@ -746,13 +744,13 @@ const Header = () => {
                       py: 0.75,
                       transition: 'all 0.2s ease',
                       '&:hover': {
-                        background: 'rgba(148,163,184,0.08)',
+                        background: 'var(--km-border)',
                         border: '1px solid rgba(110,231,183,0.2)',
                       },
                     }}
                   >
                     <SearchIcon sx={{ 
-                      color: searchFocused ? '#6EE7B7' : '#475569', 
+                      color: searchFocused ? 'var(--km-accent)' : 'var(--km-muted)', 
                       fontSize: 18, 
                       mr: 1,
                       transition: 'color 0.2s ease',
@@ -767,7 +765,7 @@ const Header = () => {
                       sx={{ 
                         flex: 1, 
                         fontSize: '0.875rem', 
-                        color: isDarkMode ? '#F1F5F9' : '#1E293B',
+                        color: isDarkMode ? 'var(--km-text)' : '#1E293B',
                         '& input::placeholder': {
                           color: '#475569',
                           opacity: 1,
@@ -813,11 +811,11 @@ const Header = () => {
                           borderRadius: '8px',
                           fontSize: '0.8rem',
                           fontWeight: 600,
-                          color: isActive(item.path) ? '#6EE7B7' : '#94A3B8',
+                          color: isActive(item.path) ? 'var(--km-accent)' : 'var(--km-subtle)',
                           background: item.highlight
-                            ? 'linear-gradient(135deg, rgba(110,231,183,0.15), rgba(129,140,248,0.1))'
-                            : isActive(item.path) ? 'rgba(110,231,183,0.08)' : 'transparent',
-                          border: item.highlight ? '1px solid rgba(110,231,183,0.2)' : 'none',
+                            ? 'var(--km-surface-hover)'
+                            : isActive(item.path) ? 'var(--km-surface-hover)' : 'transparent',
+                          border: item.highlight ? '1px solid var(--km-border-strong)' : 'none',
                           position: 'relative',
                           overflow: 'hidden',
                           '&::before': item.highlight ? {
@@ -831,8 +829,8 @@ const Header = () => {
                             transition: 'left 0.5s ease',
                           } : {},
                           '&:hover': {
-                            color: '#6EE7B7',
-                            background: 'rgba(110,231,183,0.08)',
+                            color: 'var(--km-accent)',
+                            background: 'var(--km-surface-hover)',
                             '&::before': {
                               left: '100%',
                             },
@@ -875,12 +873,12 @@ const Header = () => {
                   <IconButton
                     onClick={toggleTheme}
                     sx={{
-                      color: '#94A3B8',
+                      color: 'var(--km-subtle)',
                       transition: 'transform 0.3s ease',
                       '&:hover': {
-                        color: '#6EE7B7',
+                        color: 'var(--km-accent)',
                         transform: 'rotate(180deg)',
-                        background: 'rgba(110,231,183,0.08)',
+                        background: 'var(--km-surface-hover)',
                       },
                     }}
                   >
@@ -896,8 +894,8 @@ const Header = () => {
                     <IconButton
                       onClick={() => navigate('/messages')}
                       sx={{
-                        color: '#94A3B8',
-                        '&:hover': { color: '#6EE7B7', background: 'rgba(110,231,183,0.08)' },
+                        color: 'var(--km-subtle)',
+                        '&:hover': { color: 'var(--km-accent)', background: 'var(--km-surface-hover)' },
                       }}
                     >
                       <Badge
@@ -905,7 +903,7 @@ const Header = () => {
                         sx={{
                           '& .MuiBadge-badge': {
                             background: '#818CF8',
-                            color: '#0A0A0F',
+                            color: 'var(--km-accent-contrast)',
                             fontSize: '0.6rem',
                             fontWeight: 700,
                           },
@@ -921,8 +919,8 @@ const Header = () => {
                     <IconButton
                       onClick={handleNotificationOpen}
                       sx={{
-                        color: '#94A3B8',
-                        '&:hover': { color: '#6EE7B7', background: 'rgba(110,231,183,0.08)' },
+                        color: 'var(--km-subtle)',
+                        '&:hover': { color: 'var(--km-accent)', background: 'var(--km-surface-hover)' },
                       }}
                     >
                       <Badge
@@ -930,7 +928,7 @@ const Header = () => {
                         sx={{
                           '& .MuiBadge-badge': {
                             background: '#F87171',
-                            color: '#0A0A0F',
+                            color: 'var(--km-accent-contrast)',
                             fontSize: '0.6rem',
                             fontWeight: 700,
                             animation: unreadCount > 0 ? 'pulse 2s infinite' : 'none',
@@ -982,7 +980,7 @@ const Header = () => {
                           fontSize: { xs: '0.7rem', sm: '0.75rem' },
                           fontWeight: 700,
                           background: `linear-gradient(135deg, ${getRoleColor(user?.role)}, ${getRoleColor(user?.role)}80)`,
-                          color: '#0A0A0F',
+                          color: 'var(--km-accent-contrast)',
                           border: '2px solid rgba(110,231,183,0.2)',
                           transition: 'border-color 0.3s ease',
                           '&:hover': {
@@ -1005,7 +1003,7 @@ const Header = () => {
                       sx: {
                         width: 260,
                         mt: 1.5,
-                        background: isDarkMode ? '#111118' : '#FFFFFF',
+                        background: isDarkMode ? 'var(--km-paper)' : '#FFFFFF',
                         border: '1px solid rgba(148,163,184,0.08)',
                         boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
                         borderRadius: '14px',
@@ -1017,7 +1015,7 @@ const Header = () => {
                           right: 14,
                           width: 16,
                           height: 16,
-                          bgcolor: isDarkMode ? '#111118' : '#FFFFFF',
+                          bgcolor: isDarkMode ? 'var(--km-paper)' : '#FFFFFF',
                           transform: 'rotate(45deg)',
                           borderTop: '1px solid rgba(148,163,184,0.08)',
                           borderLeft: '1px solid rgba(148,163,184,0.08)',
@@ -1028,7 +1026,7 @@ const Header = () => {
                     anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
                   >
                     <Box sx={{ px: 2, py: 1.5, borderBottom: '1px solid rgba(148,163,184,0.08)' }}>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 700, color: isDarkMode ? '#F1F5F9' : '#0A0A0F' }}>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 700, color: isDarkMode ? 'var(--km-text)' : 'var(--km-bg)' }}>
                         {user?.name}
                       </Typography>
                       <Typography variant="caption" sx={{ color: '#475569', display: 'block', mt: 0.5 }}>
@@ -1067,17 +1065,17 @@ const Header = () => {
                             '&:hover': { background: 'rgba(110,231,183,0.06)' },
                           }}
                         >
-                          <ListItemIcon sx={{ color: '#94A3B8', minWidth: 36 }}>
+                          <ListItemIcon sx={{ color: 'var(--km-subtle)', minWidth: 36 }}>
                             {item.icon}
                           </ListItemIcon>
-                          <Typography variant="body2" sx={{ color: isDarkMode ? '#F1F5F9' : '#0A0A0F' }}>
+                          <Typography variant="body2" sx={{ color: isDarkMode ? 'var(--km-text)' : 'var(--km-bg)' }}>
                             {item.label}
                           </Typography>
                         </MenuItem>
                       );
                     })}
 
-                    <Divider sx={{ borderColor: 'rgba(148,163,184,0.08)', my: 0.5 }} />
+                    <Divider sx={{ borderColor: 'var(--km-border)', my: 0.5 }} />
 
                     <MenuItem 
                       onClick={handleLogout}
@@ -1102,10 +1100,10 @@ const Header = () => {
                     component={Link} 
                     to="/login" 
                     sx={{ 
-                      color: '#94A3B8', 
+                      color: 'var(--km-subtle)', 
                       fontSize: '0.875rem',
                       display: { xs: 'none', sm: 'flex' },
-                      '&:hover': { color: '#F1F5F9' }
+                      '&:hover': { color: 'var(--km-text)' }
                     }}
                   >
                     Sign In
@@ -1118,8 +1116,8 @@ const Header = () => {
                     sx={{ 
                       fontSize: '0.875rem', 
                       px: 2.5,
-                      background: 'linear-gradient(135deg, #6EE7B7, #818CF8)',
-                      color: '#0A0A0F',
+                      background: 'var(--km-cta-bg)',
+                      color: 'var(--km-accent-contrast)',
                       fontWeight: 600,
                       display: { xs: 'none', sm: 'flex' },
                       '&:hover': {
@@ -1134,7 +1132,7 @@ const Header = () => {
                   <IconButton
                     component={Link}
                     to="/login"
-                    sx={{ display: { sm: 'none' }, color: '#94A3B8' }}
+                    sx={{ display: { sm: 'none' }, color: 'var(--km-subtle)' }}
                   >
                     <LoginIcon />
                   </IconButton>
@@ -1163,7 +1161,7 @@ const Header = () => {
             width: 360,
             maxHeight: 480,
             mt: 1.5,
-            background: isDarkMode ? '#111118' : '#FFFFFF',
+            background: isDarkMode ? 'var(--km-paper)' : '#FFFFFF',
             border: '1px solid rgba(148,163,184,0.08)',
             borderRadius: '14px',
             boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
@@ -1175,7 +1173,7 @@ const Header = () => {
               right: 58,
               width: 16,
               height: 16,
-              bgcolor: isDarkMode ? '#111118' : '#FFFFFF',
+              bgcolor: isDarkMode ? 'var(--km-paper)' : '#FFFFFF',
               transform: 'rotate(45deg)',
               borderTop: '1px solid rgba(148,163,184,0.08)',
               borderLeft: '1px solid rgba(148,163,184,0.08)',
@@ -1192,7 +1190,7 @@ const Header = () => {
         }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <NotificationsActiveIcon sx={{ color: '#6EE7B7', fontSize: 20 }} />
-            <Typography variant="subtitle1" sx={{ fontWeight: 700, color: isDarkMode ? '#F1F5F9' : '#0A0A0F' }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700, color: isDarkMode ? 'var(--km-text)' : 'var(--km-bg)' }}>
               Notifications
             </Typography>
             {unreadCount > 0 && (
@@ -1205,7 +1203,7 @@ const Header = () => {
                   fontSize: '0.65rem',
                   fontWeight: 700,
                   background: '#F87171',
-                  color: '#0A0A0F',
+                  color: 'var(--km-accent-contrast)',
                 }}
               />
             )}
@@ -1271,7 +1269,7 @@ const Header = () => {
                       variant="body2" 
                       sx={{ 
                         fontWeight: notification.read ? 400 : 700,
-                        color: isDarkMode ? '#F1F5F9' : '#0A0A0F',
+                        color: isDarkMode ? 'var(--km-text)' : 'var(--km-bg)',
                       }}
                     >
                       {notification.title}
@@ -1280,7 +1278,7 @@ const Header = () => {
                       {notification.time}
                     </Typography>
                   </Box>
-                  <Typography variant="caption" sx={{ color: '#94A3B8', display: 'block', mt: 0.25 }}>
+                  <Typography variant="caption" sx={{ color: 'var(--km-subtle)', display: 'block', mt: 0.25 }}>
                     {notification.message}
                   </Typography>
                 </Box>
@@ -1290,13 +1288,13 @@ const Header = () => {
         ) : (
           <Box sx={{ p: 4, textAlign: 'center' }}>
             <NotificationsIcon sx={{ color: '#475569', fontSize: 40, mb: 1 }} />
-            <Typography variant="body2" sx={{ color: '#94A3B8' }}>
+            <Typography variant="body2" sx={{ color: 'var(--km-subtle)' }}>
               No notifications
             </Typography>
           </Box>
         )}
 
-        <Divider sx={{ borderColor: 'rgba(148,163,184,0.08)' }} />
+        <Divider sx={{ borderColor: 'var(--km-border)' }} />
         
         <MenuItem
           component={Link}
@@ -1321,7 +1319,7 @@ const Header = () => {
         PaperProps={{
           sx: {
             width: 280,
-            background: isDarkMode ? '#0A0A0F' : '#FFFFFF',
+            background: isDarkMode ? 'var(--km-bg)' : '#FFFFFF',
             borderRight: '1px solid rgba(148,163,184,0.06)',
           }
         }}

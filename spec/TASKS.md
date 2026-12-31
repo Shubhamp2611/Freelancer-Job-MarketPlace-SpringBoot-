@@ -63,3 +63,35 @@ After EVERY task: update `docs/EXPLAINER.md`, run the relevant check, and commit
 - [ ] **T-404 CI/CD & deployment check.** Confirm `.github/workflows/ci.yml` passes, Docker healthcheck stays green, and Render/Vercel environment variables are configured (including rotated Neon DB credentials). *(Config updated in `ci.yml` & `render.yaml`; Neon/Render rotation + Vercel monorepo source switch remain human actions.)*
 
 **FINAL GATE — human reviews, confirms manual QA in `docs/TESTING.md`, and ships.**
+
+---
+
+## V2.0 — Bug Fixes & UI Polish
+- [x] **T-501 Fix `Contract.setFreelancerRating()` & password reset min length.** Validate `freelancerRating` instead of `clientRating` in `Contract.java`; enforce min `8` chars in `AuthService.resetPassword()` to match `RegistrationRequest`.
+  Done when: invalid ratings and `< 8` char resets are rejected cleanly.
+- [x] **T-502 Add unit tests for `T-501`.** Test `setFreelancerRating(0|6)` throws `IllegalArgumentException`, valid `1–5` succeeds, and `AuthService.resetPassword()` rejects `< 8` chars.
+  Done when: new unit tests pass under `./mvnw.cmd test`.
+- [x] **T-503 Frontend INR & polish fixes.** Replace remaining `$` → `₹` in `JobsPage.js`, `JobDetails.js`, `FreelancerDashboard.js` (`Active Proposals`), `ProfilePage.js` (`Profile Statistics`); remove hardcoded `'24'`, `'3'`, and `messagesCount = 3` from `Header.js`.
+  Done when: `npm run build` exits `0` and core views show `₹` with zero fake nav badges.
+
+**REVIEW GATE V2.0 — review PR, merge before starting `V5` migration.**
+
+## V2.1 — Per-Milestone Escrow & Cancellation (`mode=migration` checkpoint)
+- [x] **T-504 Flyway `V5__milestone_escrow_and_constraints.sql`.** Add `escrow_funded`, `escrow_funded_at`, `cancelled_at` to `milestones` and partial unique index `uq_one_accepted_per_job` on `proposals(job_id) WHERE status = 'ACCEPTED'`.
+- [x] **T-505 Remove hidden side-effects in `Contract.java`.** Make `setEscrowFunded` and `setAmountPaidToFreelancer` pure setters; update balances explicitly under `findByIdForUpdate` in `ContractService`.
+- [x] **T-506 Per-milestone Razorpay funding & `/verify` endpoints.** Add `/api/payments/escrow/milestones/{milestoneId}` and `/verify` (`TxType.NOT_SUPPORTED`); distinguish milestone vs contract orders in webhook handler.
+- [x] **T-507 Per-milestone submit guard & cancellation.** Guard `submitMilestone` by `milestone.escrowFunded || contract.escrowFunded`; add `POST /api/contracts/milestones/{milestoneId}/cancel` with ledger-capped refund.
+- [x] **T-508 Wire per-milestone UI.** Extend `razorpayCheckout.js` and `MilestoneTracker.js` with `Fund Milestone` and `Cancel` flows; cover with integration tests (partial fund, partial cancel, duplicate webhook, concurrent accept).
+
+**REVIEW GATE V2.1 — human executes a live Razorpay Test Mode single-milestone payment & cancellation.**
+
+## V2.2 — Production Hardening
+- [x] **T-509 Auth hardening.** SHA-256 hash refresh tokens, support multi-device sessions + rotation (optional `HttpOnly` cookie deferred).
+- [x] **T-510 Transactional Outbox & `AFTER_COMMIT` chat.** Add `outbox_events` (`V6`) + `@Scheduled` `OutboxPublisher` (mail sender dependency deferred until approved); move STOMP `convertAndSend` to `@TransactionalEventListener(AFTER_COMMIT)`.
+- [ ] **T-511 Object storage.** Swap local disk `uploads/` to pre-signed S3 / Cloudflare R2. *(Deferred: requires cloud bucket choice & SDK dependency approval.)*
+- [x] **T-512 Rate limiting & MDC logging.** Enforce `rate-limiting.*` properties on auth POST endpoints (`RateLimitFilter`, `429` JSON; no Bucket4j dependency added) + add MDC `requestId` filter (`RequestIdFilter`).
+
+## V2.3 — Scale & Remaining Real UI
+- [ ] **T-513 Search & matching at scale.** Postgres `tsvector` + GIN index for job search; single SQL aggregate query for `recommendFreelancers`.
+- [ ] **T-514 Remaining frontend mocks & cleanup.** Replace mocks in `FreelancersPage.js` / `PortfolioPage.js`; wire `getRecommendedFreelancers` UI; remove demo passwords; add `proposalCount` to `GET /api/jobs/my-jobs`.
+- [ ] **T-515 SQL `SUM` / locked `wallets` row.** Replace in-memory withdrawal ledger stream sum with SQL aggregate + reconciliation check.

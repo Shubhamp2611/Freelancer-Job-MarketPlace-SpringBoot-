@@ -268,7 +268,7 @@ public class Contract {
 	}
 
 	public void setFreelancerRating(Integer freelancerRating) {
-		if(clientRating != null && (clientRating < 1 || clientRating > 5)) {
+		if(freelancerRating != null && (freelancerRating < 1 || freelancerRating > 5)) {
 			throw new IllegalArgumentException("Rating must be between 1 and 5");
 		}
 		this.freelancerRating = freelancerRating;
@@ -296,10 +296,6 @@ public class Contract {
 
 	public void setEscrowFunded(Boolean escrowFunded) {
 		this.escrowFunded = escrowFunded;
-		if(escrowFunded) {
-			this.escrowFundedAt = LocalDateTime.now();
-			this.amountInEscrow = this.totalAmount;
-		}
 	}
 
 	public LocalDateTime getEscrowFundedAt() {
@@ -316,7 +312,6 @@ public class Contract {
 
 	public void setAmountPaidToFreelancer(BigDecimal amountPaidToFreelancer) {
 		this.amountPaidToFreelancer = amountPaidToFreelancer;
-		this.amountInEscrow = this.totalAmount.subtract(amountPaidToFreelancer);
 	}
 
 	public BigDecimal getAmountInEscrow() {

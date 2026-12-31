@@ -41,13 +41,13 @@ import { contractAPI } from '../api/contractAPI';
 
 // Dark theme constants (matching the design system)
 const DARK = {
-  bg: '#0A0A0F',
-  paper: '#111118',
-  surface: '#16161F',
-  border: 'rgba(148,163,184,0.08)',
-  text: '#F1F5F9',
-  muted: '#475569',
-  subtle: '#94A3B8',
+  bg: 'var(--km-bg)',
+  paper: 'var(--km-paper)',
+  surface: 'var(--km-surface)',
+  border: 'var(--km-border)',
+  text: 'var(--km-text)',
+  muted: 'var(--km-muted)',
+  subtle: 'var(--km-subtle)',
 };
 
 // Animation variants
@@ -590,11 +590,11 @@ const FreelancerDashboard = () => {
                     fontFamily: '"Sora", sans-serif', 
                     fontWeight: 700, 
                     borderRadius: '12px', 
-                    background: 'linear-gradient(135deg, #818CF8, #6366F1)', 
-                    color: '#fff', 
-                    boxShadow: '0 0 30px rgba(129,140,248,0.25)', 
+                    background: 'var(--km-cta-bg)', 
+                    color: 'var(--km-accent-contrast)', 
+                    boxShadow: 'var(--km-shadow)', 
                     '&:hover': { 
-                      boxShadow: '0 0 40px rgba(129,140,248,0.4)',
+                      filter: 'brightness(1.06)',
                       transform: 'translateY(-2px)',
                     },
                     textTransform: 'none',
@@ -943,7 +943,7 @@ const FreelancerDashboard = () => {
                               color: '#6EE7B7', 
                               fontSize: '0.88rem' 
                             }}>
-                              ${p.bid}
+                              ₹{p.bid}
                             </Typography>
                           </Box>
                           

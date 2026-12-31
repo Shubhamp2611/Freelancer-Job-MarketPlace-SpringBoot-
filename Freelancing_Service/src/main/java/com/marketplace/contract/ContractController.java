@@ -109,6 +109,19 @@ public class ContractController {
         ContractResponseDTO contract = contractService.requestRevision(milestoneId, clientId, feedback);
         return ResponseEntity.ok(contract);
     }
+
+    // POST: Cancel milestone (CLIENT owner or ADMIN) with ledger-capped refund
+    @PostMapping("/milestones/{milestoneId}/cancel")
+    public ResponseEntity<ContractResponseDTO> cancelMilestone(
+            @PathVariable Long milestoneId,
+            @RequestParam(required = false) String reason) {
+        boolean isAdmin = securityUtil.isAdmin();
+        if (!isAdmin && !securityUtil.isClient()) {
+            return ResponseEntity.status(403).build();
+        }
+        Long userId = securityUtil.getCurrentUserId();
+        return ResponseEntity.ok(contractService.cancelMilestone(milestoneId, userId, isAdmin, reason));
+    }
     
     // PUT: Complete contract (CLIENT only)
     @PutMapping("/{contractId}/complete")

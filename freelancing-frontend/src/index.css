@@ -1,19 +1,56 @@
-body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+/* Kaamly dual design system: Light = Aurora Glass (B), Dark = Obsidian Velvet & Champagne Gold (F) */
+:root,
+[data-theme="dark"] {
+  --km-bg: #100E17;
+  --km-paper: #181524;
+  --km-surface: #201C30;
+  --km-surface-hover: #28233C;
+  --km-border: rgba(255, 255, 255, 0.09);
+  --km-border-strong: rgba(245, 176, 65, 0.35);
+  --km-text: #F6F4FA;
+  --km-subtle: #B8B2C8;
+  --km-muted: #8B83A1;
+  --km-accent: #F5B041;
+  --km-accent-2: #14B8A6;
+  --km-accent-3: #A78BFA;
+  --km-danger: #F43F5E;
+  --km-warn: #FBBF24;
+  --km-accent-contrast: #100E17;
+  --km-hero-bg: linear-gradient(135deg, #1B162C 0%, #141120 60%, #1D1A12 100%);
+  --km-cta-bg: linear-gradient(135deg, #F5B041 0%, #E09124 100%);
+  --km-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+  --km-canvas-pattern:
+    radial-gradient(circle at 12% 10%, rgba(245, 176, 65, 0.09), transparent 36%),
+    radial-gradient(circle at 88% 12%, rgba(20, 184, 166, 0.09), transparent 38%),
+    radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  --km-canvas-size: 100% 100%, 100% 100%, 24px 24px;
 }
 
-code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+[data-theme="light"] {
+  --km-bg: #F4F5FA;
+  --km-paper: rgba(255, 255, 255, 0.86);
+  --km-surface: #FFFFFF;
+  --km-surface-hover: #F1F2FC;
+  --km-border: rgba(99, 102, 241, 0.14);
+  --km-border-strong: rgba(99, 102, 241, 0.38);
+  --km-text: #18182B;
+  --km-subtle: #4B5563;
+  --km-muted: #6B7280;
+  --km-accent: #6366F1;
+  --km-accent-2: #0D9488;
+  --km-accent-3: #EC4899;
+  --km-danger: #E11D48;
+  --km-warn: #D97706;
+  --km-accent-contrast: #FFFFFF;
+  --km-hero-bg: linear-gradient(125deg, #5B21B6 0%, #6366F1 50%, #EC4899 100%);
+  --km-cta-bg: linear-gradient(135deg, #6366F1 0%, #EC4899 100%);
+  --km-shadow: 0 14px 36px rgba(99, 102, 241, 0.10);
+  --km-canvas-pattern:
+    radial-gradient(circle at 8% 8%, rgba(124, 58, 237, 0.14), transparent 36%),
+    radial-gradient(circle at 92% 10%, rgba(251, 113, 133, 0.15), transparent 38%),
+    radial-gradient(circle at 50% 90%, rgba(6, 182, 212, 0.12), transparent 42%);
+  --km-canvas-size: 100% 100%, 100% 100%, 100% 100%;
 }
-
-/* src/index.css */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 
 * {
   margin: 0;
@@ -23,55 +60,59 @@ code {
 
 body {
   margin: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #f9f9f9;
+  background-color: var(--km-bg);
+  background-image: var(--km-canvas-pattern);
+  background-size: var(--km-canvas-size);
+  background-attachment: fixed;
+  color: var(--km-text);
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
 }
 
-/* Scrollbar Styling */
+.kaamly-glass {
+  background: var(--km-paper);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--km-border);
+  box-shadow: var(--km-shadow);
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f1f1;
+  background: var(--km-bg);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #888;
-  border-radius: 4px;
+  background: var(--km-muted);
+  border-radius: 999px;
+  opacity: 0.4;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #555;
+  background: var(--km-accent);
 }
 
-/* Animations */
 @keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .fade-in {
-  animation: fadeIn 0.5s ease-in-out;
+  animation: fadeIn 0.45s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Loading Spinner */
 .loading-spinner {
-  border: 3px solid #f3f3f3;
-  border-top: 3px solid #14a800;
+  border: 3px solid var(--km-border);
+  border-top: 3px solid var(--km-accent);
   border-radius: 50%;
   width: 40px;
   height: 40px;

@@ -25,6 +25,8 @@ import com.marketplace.contract.ContractRepository;
 import com.marketplace.contract.ContractService;
 import com.marketplace.contract.ContractStatus;
 import com.marketplace.contract.Milestone;
+import com.marketplace.contract.MilestoneRepository;
+import com.marketplace.contract.MilestoneStatus;
 import com.marketplace.user.User;
 import com.marketplace.user.UserRepository;
 
@@ -36,6 +38,7 @@ public class PaymentService {
 
     private final LedgerEntryRepository ledgerRepository;
     private final ContractRepository contractRepository;
+    private final MilestoneRepository milestoneRepository;
     private final ContractService contractService;
     private final UserRepository userRepository;
     private final RazorpayGateway razorpayGateway;
@@ -49,6 +52,7 @@ public class PaymentService {
 
     public PaymentService(LedgerEntryRepository ledgerRepository,
                           ContractRepository contractRepository,
+                          MilestoneRepository milestoneRepository,
                           ContractService contractService,
                           UserRepository userRepository,
                           RazorpayGateway razorpayGateway,
@@ -61,6 +65,7 @@ public class PaymentService {
                           @Value("${razorpay.currency:INR}") String currency) {
         this.ledgerRepository = ledgerRepository;
         this.contractRepository = contractRepository;
+        this.milestoneRepository = milestoneRepository;
         this.contractService = contractService;
         this.userRepository = userRepository;
         this.razorpayGateway = razorpayGateway;
@@ -90,6 +95,15 @@ public class PaymentService {
         }
         if (Boolean.TRUE.equals(contract.getEscrowFunded())) {
             throw new RuntimeException("Escrow is already funded");
+        }
+        boolean hasFundedOrCancelledMilestone = milestoneRepository
+                .findByContractOrderBySequenceAsc(contract)
+                .stream()
+                .anyMatch(m -> Boolean.TRUE.equals(m.getEscrowFunded())
+                        || m.getStatus() == MilestoneStatus.CANCELLED);
+        if (hasFundedOrCancelledMilestone) {
+            throw new IllegalStateException(
+                    "Cannot fund full contract escrow when a milestone is already funded or cancelled. Fund remaining milestones individually.");
         }
 
         String initKey = "escrow-init-" + contractId;
@@ -163,6 +177,107 @@ public class PaymentService {
         return Map.of("contractId", contractId, "escrowFunded", true, "paymentId", paymentId);
     }
 
+    public Map<String, Object> initiateMilestoneEscrowPayment(Long milestoneId, Long clientId) {
+        boolean isDev = isDevProfile();
+        boolean hasKeys = keyId != null && !keyId.isBlank() && keySecret != null && !keySecret.isBlank();
+        if (!hasKeys && !isDev) {
+            throw new IllegalStateException("Razorpay keys are not configured");
+        }
+
+        Milestone milestone = milestoneRepository.findById(milestoneId)
+                .orElseThrow(() -> new RuntimeException("Milestone not found"));
+        Contract contract = milestone.getContract();
+        if (!contract.getClient().getId().equals(clientId)) {
+            throw new AccessDeniedException("Only the contract client can initiate milestone escrow payment");
+        }
+        if (contract.getStatus() != ContractStatus.ACTIVE) {
+            throw new RuntimeException("Cannot initiate escrow for a non-active contract");
+        }
+        if (Boolean.TRUE.equals(milestone.getEscrowFunded()) || Boolean.TRUE.equals(contract.getEscrowFunded())) {
+            throw new RuntimeException("Milestone escrow is already funded");
+        }
+        if (milestone.getStatus() == MilestoneStatus.CANCELLED
+                || milestone.getStatus() == MilestoneStatus.PAID
+                || milestone.getStatus() == MilestoneStatus.COMPLETED) {
+            throw new RuntimeException("Cannot fund cancelled or completed milestone");
+        }
+
+        String initKey = "escrow-init-m-" + milestoneId;
+        LedgerEntry entry = ledgerRepository.findByIdempotencyKey(initKey).orElseGet(() -> {
+            long amountPaise = toPaise(milestone.getAmount());
+            String orderId = hasKeys
+                    ? razorpayGateway.createOrder(amountPaise, currency, "milestone_" + milestoneId)
+                    : "order_test_m_" + milestoneId;
+            LedgerEntry e = new LedgerEntry();
+            e.setContract(contract);
+            e.setMilestone(milestone);
+            e.setUser(contract.getClient());
+            e.setEntryType(LedgerEntryType.ESCROW_HOLD);
+            e.setAmount(milestone.getAmount());
+            e.setIdempotencyKey(initKey);
+            e.setProviderReference(orderId);
+            e.setStatus(LedgerStatus.PENDING);
+            return ledgerRepository.save(e);
+        });
+        return Map.of(
+                "contractId", contract.getId(),
+                "milestoneId", milestoneId,
+                "orderId", entry.getProviderReference(),
+                "amount", entry.getAmount(),
+                "currency", currency,
+                "status", entry.getStatus().name(),
+                "keyId", keyId != null ? keyId : ""
+        );
+    }
+
+    @Transactional(Transactional.TxType.NOT_SUPPORTED)
+    public Map<String, Object> verifyMilestoneEscrowPayment(Long milestoneId, Long clientId,
+                                                             String orderId, String paymentId, String signature) {
+        if (keyId == null || keyId.isBlank() || keySecret == null || keySecret.isBlank()) {
+            throw new IllegalStateException("Razorpay keys are not configured");
+        }
+
+        long expectedAmountPaise = transactionTemplate.execute(status -> {
+            Milestone milestone = milestoneRepository.findById(milestoneId)
+                    .orElseThrow(() -> new RuntimeException("Milestone not found"));
+            Contract contract = milestone.getContract();
+            if (!contract.getClient().getId().equals(clientId)) {
+                throw new AccessDeniedException("Only the contract client can verify milestone escrow payment");
+            }
+            LedgerEntry pendingOrder = ledgerRepository.findByProviderReference(orderId)
+                    .orElseThrow(() -> new AccessDeniedException("Unknown Razorpay order"));
+            if (pendingOrder.getMilestone() == null || !pendingOrder.getMilestone().getId().equals(milestoneId)) {
+                throw new AccessDeniedException("Order does not belong to this milestone");
+            }
+            if (signature == null || !verifyHmacSha256(orderId + "|" + paymentId, signature, keySecret)) {
+                throw new AccessDeniedException("Invalid Razorpay payment signature");
+            }
+            return toPaise(milestone.getAmount());
+        });
+
+        // External HTTP call happens outside any DB lock or HikariCP connection
+        RazorpayGateway.RazorpayPayment payment = razorpayGateway.fetchPayment(paymentId);
+        if (!"captured".equalsIgnoreCase(payment.status())) {
+            throw new RuntimeException("Payment is not captured");
+        }
+        if (!orderId.equals(payment.orderId())
+                || expectedAmountPaise != payment.amountPaise()
+                || !currency.equalsIgnoreCase(payment.currency())) {
+            throw new IllegalArgumentException("Razorpay payment details do not match milestone order");
+        }
+
+        transactionTemplate.executeWithoutResult(status -> {
+            Long contractId = milestoneRepository.findContractIdById(milestoneId)
+                    .orElseThrow(() -> new RuntimeException("Milestone not found"));
+            Contract contract = contractRepository.findByIdForUpdate(contractId)
+                    .orElseThrow(() -> new RuntimeException("Contract not found"));
+            Milestone milestone = milestoneRepository.findById(milestoneId)
+                    .orElseThrow(() -> new RuntimeException("Milestone not found"));
+            completeMilestoneEscrowFunding(contract, milestone, paymentId);
+        });
+        return Map.of("milestoneId", milestoneId, "escrowFunded", true, "paymentId", paymentId);
+    }
+
     public void handleRazorpayWebhook(String rawPayload, String signature) {
         if (webhookSecret == null || webhookSecret.isBlank()) {
             throw new IllegalStateException("razorpay.webhook-secret is not configured");
@@ -196,11 +311,32 @@ public class PaymentService {
         Contract contract = contractRepository.findByIdForUpdate(pendingOrder.getContract().getId())
                 .orElseThrow(() -> new RuntimeException("Contract not found"));
 
+        if (pendingOrder.getMilestone() != null) {
+            Milestone milestone = milestoneRepository.findById(pendingOrder.getMilestone().getId())
+                    .orElseThrow(() -> new RuntimeException("Milestone not found"));
+            if (toPaise(milestone.getAmount()) != amountPaise || !currency.equalsIgnoreCase(eventCurrency)) {
+                throw new IllegalArgumentException("Webhook amount or currency does not match milestone order");
+            }
+            completeMilestoneEscrowFunding(contract, milestone, paymentId);
+            return;
+        }
+
         if (toPaise(contract.getTotalAmount()) != amountPaise || !currency.equalsIgnoreCase(eventCurrency)) {
             throw new IllegalArgumentException("Webhook amount or currency does not match contract order");
         }
 
         completeEscrowFunding(contract, paymentId);
+    }
+
+    private void completeMilestoneEscrowFunding(Contract contract, Milestone milestone, String paymentId) {
+        String holdKey = "escrow-hold-m-" + milestone.getId();
+        if (ledgerRepository.findByIdempotencyKey(holdKey).isPresent()
+                || Boolean.TRUE.equals(milestone.getEscrowFunded())) {
+            return; // Idempotent: concurrent /verify + webhook or duplicate webhook succeeds once
+        }
+        recordEntry(contract, milestone, contract.getClient(), LedgerEntryType.ESCROW_HOLD,
+                milestone.getAmount(), holdKey, paymentId, LedgerStatus.COMPLETED);
+        contractService.fundMilestoneEscrow(milestone.getId(), contract.getClient().getId());
     }
 
     private void completeEscrowFunding(Contract contract, String paymentId) {
@@ -228,6 +364,9 @@ public class PaymentService {
     public LedgerEntry withdraw(Long freelancerId, User freelancer, BigDecimal amount, String idempotencyKey) {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new RuntimeException("Withdrawal amount must be positive");
+        }
+        if (amount.scale() > 2) {
+            throw new RuntimeException("Withdrawal amount cannot have more than 2 decimal places");
         }
         String key = (idempotencyKey != null && !idempotencyKey.isBlank())
                 ? idempotencyKey

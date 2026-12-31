@@ -41,13 +41,13 @@ import { jobAPI } from '../api/jobAPI';
 
 // Dark theme constants (matching the design system)
 const DARK = {
-  bg: '#0A0A0F',
-  paper: '#111118',
-  surface: '#16161F',
-  border: 'rgba(148,163,184,0.08)',
-  text: '#F1F5F9',
-  muted: '#475569',
-  subtle: '#94A3B8',
+  bg: 'var(--km-bg)',
+  paper: 'var(--km-paper)',
+  surface: 'var(--km-surface)',
+  border: 'var(--km-border)',
+  text: 'var(--km-text)',
+  muted: 'var(--km-muted)',
+  subtle: 'var(--km-subtle)',
 };
 
 // Status color configuration
@@ -152,7 +152,7 @@ const JobCard = ({ job, navigate, isClient, userRole }) => {
               color: '#6EE7B7', 
               fontSize: '1.25rem' 
             }}>
-              ${(job.budget || 0).toLocaleString()}
+              ₹{(job.budget || 0).toLocaleString()}
             </Typography>
             {job.budgetType && (
               <Typography sx={{ color: DARK.muted, fontSize: '0.7rem' }}>
@@ -501,11 +501,11 @@ const JobsPage = () => {
                   fontFamily: '"Sora", sans-serif', 
                   fontWeight: 700, 
                   borderRadius: '12px', 
-                  background: 'linear-gradient(135deg, #6EE7B7, #34D399)', 
-                  color: '#0A0A0F', 
-                  boxShadow: '0 0 30px rgba(110,231,183,0.25)', 
+                  background: 'var(--km-cta-bg)', 
+                  color: 'var(--km-accent-contrast)', 
+                  boxShadow: 'var(--km-shadow)', 
                   '&:hover': { 
-                    boxShadow: '0 0 40px rgba(110,231,183,0.4)',
+                    filter: 'brightness(1.06)',
                     transform: 'translateY(-2px)',
                   },
                   transition: 'all 0.2s ease',
@@ -526,11 +526,11 @@ const JobsPage = () => {
                   fontFamily: '"Sora", sans-serif', 
                   fontWeight: 700, 
                   borderRadius: '12px',
-                  borderColor: 'rgba(110,231,183,0.3)',
-                  color: '#6EE7B7',
+                  borderColor: 'var(--km-border-strong)',
+                  color: 'var(--km-accent)',
                   '&:hover': {
-                    borderColor: '#6EE7B7',
-                    background: 'rgba(110,231,183,0.08)',
+                    borderColor: 'var(--km-accent)',
+                    background: 'var(--km-surface-hover)',
                   }
                 }}
               >
@@ -566,10 +566,10 @@ const JobsPage = () => {
                     minHeight: 48,
                   }, 
                   '& .Mui-selected': { 
-                    color: '#6EE7B7 !important' 
+                    color: 'var(--km-accent) !important' 
                   }, 
                   '& .MuiTabs-indicator': { 
-                    background: '#6EE7B7', 
+                    background: 'var(--km-accent)', 
                     height: 3, 
                     borderRadius: 1,
                   } 
@@ -647,11 +647,11 @@ const JobsPage = () => {
               sx={{ 
                 px: 3, 
                 borderRadius: '12px',
-                background: 'linear-gradient(135deg, #6EE7B7, #34D399)',
-                color: '#0A0A0F',
+                background: 'var(--km-cta-bg)',
+                color: 'var(--km-accent-contrast)',
                 fontWeight: 600,
                 '&:hover': {
-                  background: 'linear-gradient(135deg, #34D399, #6EE7B7)',
+                  filter: 'brightness(1.06)',
                 }
               }}
             >
@@ -672,8 +672,8 @@ const JobsPage = () => {
                 borderColor: DARK.border,
                 color: DARK.subtle,
                 '&:hover': {
-                  borderColor: '#6EE7B7',
-                  color: '#6EE7B7',
+                  borderColor: 'var(--km-accent)',
+                  color: 'var(--km-accent)',
                 }
               }}
             >

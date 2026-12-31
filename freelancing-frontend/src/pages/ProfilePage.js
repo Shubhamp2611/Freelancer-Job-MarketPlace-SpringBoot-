@@ -42,13 +42,13 @@ import { API_BASE_URL } from '../utils/constants';
 
 // Dark theme constants (matching the design system)
 const DARK = {
-  bg: '#0A0A0F',
-  paper: '#111118',
-  surface: '#16161F',
-  border: 'rgba(148,163,184,0.08)',
-  text: '#F1F5F9',
-  muted: '#475569',
-  subtle: '#94A3B8',
+  bg: 'var(--km-bg)',
+  paper: 'var(--km-paper)',
+  surface: 'var(--km-surface)',
+  border: 'var(--km-border)',
+  text: 'var(--km-text)',
+  muted: 'var(--km-muted)',
+  subtle: 'var(--km-subtle)',
 };
 
 // Input field styling (consistent with Login/Register)
@@ -360,7 +360,7 @@ const ProfilePage = () => {
   }
 
   return (
-    <Box sx={{ background: DARK.bg, minHeight: '100vh', py: 4 }}>
+    <Box sx={{ background: DARK.bg, minHeight: '100vh', py: 4, position: 'relative', overflow: 'hidden' }}>
       {/* Google Fonts Import */}
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap');
@@ -876,7 +876,7 @@ const ProfilePage = () => {
                       <Grid item xs={6} sm={3}>
                         <StatsCard 
                           icon={<AttachMoney />}
-                          value={`$${user.totalEarnings || 0}`}
+                          value={`₹${user.totalEarnings || 0}`}
                           label="Total Earnings"
                           color="#FCD34D"
                         />

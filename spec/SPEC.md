@@ -206,3 +206,38 @@ Auth header: `Authorization: Bearer <jwt>` (stateless).
 8. **Token storage:** Frontend stores JWT and refresh token in `localStorage` (XSS trade-off vs `HttpOnly` cookies).
 9. **Single-JVM WebSocket broker & chat outbox:** `WebSocketConfig` uses `enableSimpleBroker` (doesn't fan out across multiple backend replicas) and `ContractService.sendMessage` broadcasts inside `@Transactional`.
 10. **Broad `RuntimeException` -> `400` mapping** in `GlobalExceptionHandler` (no distinct `404`/`409` domain exceptions yet).
+
+---
+
+## 12. V2 Roadmap Specification (Added After Phase 4)
+
+> Grounded directly in the current schema (`V1`–`V4`) and code audit. Do not start V2.1 schema migration without updating/confirming `V5` migration checkpoint.
+
+### V2.0 — Bug Fixes & UI Polish (Low Risk)
+- `Contract.setFreelancerRating()` must validate `freelancerRating` (fixes copy-paste bug that validated `clientRating`).
+- `AuthService.resetPassword()` must enforce min `8` characters to match `RegistrationRequest.password`.
+- Replace remaining `$` currency displays with `₹` (`JobsPage.js`, `JobDetails.js`, `FreelancerDashboard.js`, `ProfilePage.js`) and remove hardcoded nav badge counts (`Header.js`: `'24'`, `'3'`, `messagesCount = 3`).
+- Hide `Create Contract` button in `JobDetails.js` once an `ACTIVE`/`COMPLETED`/`DISPUTED` contract exists for the job.
+
+### V2.1 — Per-Milestone Escrow & Cancellation (High Risk, Flyway `V5`)
+- **Schema (`V5__milestone_escrow_and_constraints.sql`):**
+  - Add `escrow_funded BOOLEAN NOT NULL DEFAULT FALSE`, `escrow_funded_at TIMESTAMP(6)`, `cancelled_at TIMESTAMP(6)` to `milestones`.
+  - Add partial unique index: `CREATE UNIQUE INDEX uq_one_accepted_per_job ON proposals(job_id) WHERE status = 'ACCEPTED';` (Postgres safety net alongside `findByIdForUpdate`).
+  - Existing `ledger_entries.milestone_id` nullable FK (`V2__ledger.sql`) is reused without rewriting the table.
+- **Contract setter safety:** Make `Contract.setEscrowFunded` and `Contract.setAmountPaidToFreelancer` pure setters (remove hidden overwrites of `amountInEscrow`).
+- **New Endpoints (keeping contract-level `/escrow/{contractId}` for backwards compatibility):**
+  - `POST /api/payments/escrow/milestones/{milestoneId}` (`CLIENT` owner) — create Razorpay order for `milestone.amount`, write `PENDING` `ESCROW_HOLD` (`escrow-init-m-{milestoneId}`).
+  - `POST /api/payments/escrow/milestones/{milestoneId}/verify` (`CLIENT` owner, `TxType.NOT_SUPPORTED`) — verify HMAC + `fetchPayment()` outside DB lock, write `COMPLETED` `ESCROW_HOLD` (`escrow-hold-m-{milestoneId}`), set `milestone.escrowFunded = true` and `status = IN_PROGRESS`.
+  - `POST /api/contracts/milestones/{milestoneId}/cancel` (`CLIENT` owner or `ADMIN`) — allowed only in `PENDING`/`IN_PROGRESS`; refunds strictly `min(milestone.amount, ledger ESCROW_HOLD - MILESTONE_RELEASE - PLATFORM_FEE - REFUND)` for that `milestone_id`.
+- **Submit guard:** `submitMilestone` requires `milestone.escrowFunded == true` (or legacy `contract.escrowFunded == true`).
+
+### V2.2 — Production Hardening
+- Hash refresh tokens (SHA-256) with multi-device sessions and rotation (optional `HttpOnly; Secure; SameSite` cookie).
+- Transactional Outbox (`V6` `outbox_events`) + `@Scheduled` mail sender; move STOMP `convertAndSend` to `@TransactionalEventListener(AFTER_COMMIT)`.
+- Pre-signed S3 / Cloudflare R2 uploads replacing local disk `uploads/`.
+- Enforce `rate-limiting.*` properties (Bucket4j on `/auth/*`, `/payments/*`, `/profile/picture`, `/jobs/search`) + MDC `requestId` logging.
+
+### V2.3 — Scale & Remaining Real UI
+- Replace leading-`%` `LIKE` search in `JobRepository.searchJobsFiltered()` with Postgres `tsvector` + GIN index; eliminate N+1 loop in `JobService.recommendFreelancers()` with one SQL aggregate query.
+- Replace mock data in `FreelancersPage.js` / `PortfolioPage.js`; wire `jobAPI.getRecommendedFreelancers(jobId)` into `JobDetails.js`; remove demo passwords from `Login.js` / `TEST_CREDENTIALS.js`.
+- Replace in-memory `PaymentService.withdraw()` ledger sum with SQL `SUM` / locked `wallets` row + daily reconciliation.
